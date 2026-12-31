@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [d23983e] - 2026-12-31 13:28:02 IST
+
+- **Progression**: `7fd932c` --> `0dd4960` --> `d23983e`
+- **Old Commit Hash**: `7fd932c` (changelog commit: `0dd4960`)
+- **New Commit Hash**: `d23983e`
+- **Timestamp (IST)**: `2026-12-31 13:28:02 IST`
+- **Commit Message**: `feat(emergency): add persistent pet evacuation planner with shareable card`
+
+### Progression Summary
+Added `EvacuationPlan` model (`Source-Code/lib/models/evacuation_plan.dart`) tracking shelters, family meeting point, 24/7 vet & backup contacts, exit route, carrier location, special notes, and readiness progress.
+Extended `PetService` with per-user `loadEvacuationPlan` and `saveEvacuationPlan` persistence via `SharedPreferences`, including migration in `migrateUserEmail`.
+Built `EvacuationPlannerScreen` (`Source-Code/lib/screens/evacuation_planner_screen.dart`) with readiness progress meter, covered pet chips, validation, and a copyable shareable evacuation summary card.
+Wired the Pet Evacuation Planner card into the Emergency tab of `DashboardScreen` and added unit and widget tests in `Source-Code/test/evacuation_planner_test.dart`.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [7fd932c] - 2026-12-31 13:26:08 IST
 
 - **Progression**: `7656719` --> `76ea1ec` --> `7fd932c`

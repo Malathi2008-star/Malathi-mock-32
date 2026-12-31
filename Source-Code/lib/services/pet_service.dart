@@ -26,6 +26,8 @@ class PetService {
   static const String _primaryContactPrefix = 'petready_primary_contact_v1_';
   static const String _medicalRecordsPrefix = 'petready_medical_records_v1_';
   static const String _ackAlertsPrefix = 'petready_ack_alerts_v1_';
+  static const String _completedLessonsPrefix = 'petready_completed_lessons_v1_';
+  static const String _quizScoresPrefix = 'petready_quiz_scores_v1_';
 
   Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
 
@@ -529,6 +531,66 @@ class PetService {
     return current;
   }
 
+  Future<Set<String>> loadCompletedLessonIds(String email) async {
+    final prefs = await _prefs();
+    final list = prefs.getStringList(_userKey(_completedLessonsPrefix, email));
+    return list?.toSet() ?? <String>{};
+  }
+
+  Future<Set<String>> toggleLessonCompleted({
+    required String email,
+    required String lessonId,
+  }) async {
+    final prefs = await _prefs();
+    final key = _userKey(_completedLessonsPrefix, email);
+    final current = prefs.getStringList(key)?.toSet() ?? <String>{};
+    if (current.contains(lessonId)) {
+      current.remove(lessonId);
+    } else {
+      current.add(lessonId);
+    }
+    await prefs.setStringList(key, current.toList());
+    return current;
+  }
+
+  Future<Map<String, int>> loadModuleQuizScores(String email) async {
+    final prefs = await _prefs();
+    final raw = prefs.getString(_userKey(_quizScoresPrefix, email));
+    if (raw == null || raw.isEmpty) {
+      return <String, int>{};
+    }
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final scores = <String, int>{};
+      decoded.forEach((key, value) {
+        if (value is num) {
+          scores[key] = value.toInt();
+        }
+      });
+      return scores;
+    } catch (_) {
+      return <String, int>{};
+    }
+  }
+
+  Future<Map<String, int>> saveModuleQuizScore({
+    required String email,
+    required String moduleId,
+    required int score,
+  }) async {
+    final prefs = await _prefs();
+    final current = await loadModuleQuizScores(email);
+    final previous = current[moduleId];
+    if (previous == null || score > previous) {
+      current[moduleId] = score;
+      await prefs.setString(
+        _userKey(_quizScoresPrefix, email),
+        jsonEncode(current),
+      );
+    }
+    return current;
+  }
+
   Future<Set<String>> loadReadUpdateIds(String email) async {
     final prefs = await _prefs();
     final list = prefs.getStringList(_userKey(_readUpdatesPrefix, email));
@@ -588,6 +650,10 @@ class PetService {
     final newMedicalKey = _userKey(_medicalRecordsPrefix, newNorm);
     final oldAckKey = _userKey(_ackAlertsPrefix, oldNorm);
     final newAckKey = _userKey(_ackAlertsPrefix, newNorm);
+    final oldLessonsKey = _userKey(_completedLessonsPrefix, oldNorm);
+    final newLessonsKey = _userKey(_completedLessonsPrefix, newNorm);
+    final oldQuizKey = _userKey(_quizScoresPrefix, oldNorm);
+    final newQuizKey = _userKey(_quizScoresPrefix, newNorm);
 
     final petsJson = prefs.getString(oldPetsKey);
     if (petsJson != null) {
@@ -677,6 +743,18 @@ class PetService {
     if (ackIds != null) {
       await prefs.setStringList(newAckKey, ackIds);
       await prefs.remove(oldAckKey);
+    }
+
+    final lessonIds = prefs.getStringList(oldLessonsKey);
+    if (lessonIds != null) {
+      await prefs.setStringList(newLessonsKey, lessonIds);
+      await prefs.remove(oldLessonsKey);
+    }
+
+    final quizJson = prefs.getString(oldQuizKey);
+    if (quizJson != null) {
+      await prefs.setString(newQuizKey, quizJson);
+      await prefs.remove(oldQuizKey);
     }
   }
 

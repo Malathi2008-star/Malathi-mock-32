@@ -4,6 +4,7 @@ import '../models/disaster_alert.dart';
 import '../models/emergency_contact.dart';
 import '../models/emergency_shelter.dart';
 import '../models/evacuation_plan.dart';
+import '../models/learning_module.dart';
 import '../models/medical_record.dart';
 import '../models/pet_content.dart';
 import '../models/user_account.dart';
@@ -21,6 +22,7 @@ import 'evacuation_planner_screen.dart';
 import 'fire_safety_screen.dart';
 import 'flood_safety_screen.dart';
 import 'global_search_screen.dart';
+import 'learning_modules_screen.dart';
 import 'medical_records_screen.dart';
 import 'pet_registration_screen.dart';
 import 'profile_screen.dart';
@@ -85,6 +87,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String? _primaryContactId;
   List<MedicalRecord> _medicalRecords = const <MedicalRecord>[];
   Set<String> _acknowledgedAlertIds = const <String>{};
+  Set<String> _completedLessonIds = const <String>{};
+  Map<String, int> _moduleQuizScores = const <String, int>{};
   EvacuationPlan? _evacuationPlan;
   bool _isLoading = true;
 
@@ -226,6 +230,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         await _petService.loadPrimaryContactId(_user.email);
     final medicalRecords = await _petService.loadMedicalRecords(_user.email);
     final ackAlerts = await _petService.loadAcknowledgedAlertIds(_user.email);
+    final completedLessons =
+        await _petService.loadCompletedLessonIds(_user.email);
+    final quizScores = await _petService.loadModuleQuizScores(_user.email);
     final evacPlan = await _petService.loadEvacuationPlan(_user.email);
     if (!mounted) {
       return;
@@ -243,6 +250,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _primaryContactId = primaryContactId;
       _medicalRecords = medicalRecords;
       _acknowledgedAlertIds = ackAlerts;
+      _completedLessonIds = completedLessons;
+      _moduleQuizScores = quizScores;
       _evacuationPlan = evacPlan;
       _activePetId = (activePetId != null &&
               pets.any((pet) => pet.id == activePetId))
@@ -278,6 +287,42 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return _allPrepItems
         .where((item) => _completedPrepIds.contains(item.id))
         .length;
+  }
+
+  int get _completedModulesCount => PetSafetyLearningContent.modules
+      .where((m) => m.isCompleted(_completedLessonIds))
+      .length;
+
+  Future<void> _openLearningModules() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => LearningModulesScreen(
+          initialCompletedLessonIds: _completedLessonIds,
+          initialQuizScores: _moduleQuizScores,
+          onToggleLesson: (lessonId) async {
+            final updated = await _petService.toggleLessonCompleted(
+              email: _user.email,
+              lessonId: lessonId,
+            );
+            if (mounted) {
+              setState(() => _completedLessonIds = updated);
+            }
+            return updated;
+          },
+          onSaveQuizScore: (moduleId, score) async {
+            final updated = await _petService.saveModuleQuizScore(
+              email: _user.email,
+              moduleId: moduleId,
+              score: score,
+            );
+            if (mounted) {
+              setState(() => _moduleQuizScores = updated);
+            }
+            return updated;
+          },
+        ),
+      ),
+    );
   }
 
   int get _unreviewedAlertCount {
@@ -2217,6 +2262,59 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         const SizedBox(height: 14),
         _buildAlertsBanner(context),
+        const SizedBox(height: 12),
+        Card(
+          key: const Key('learning_modules_card'),
+          color: const Color(0xFF4F46E5).withValues(alpha: 0.10),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _openLearningModules,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF4F46E5).withValues(alpha: 0.16),
+                      borderRadius: const BorderRadius.all(Radius.circular(12)),
+                    ),
+                    child: const Icon(
+                      Icons.school_rounded,
+                      color: Color(0xFF4F46E5),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Pet Safety Learning Modules',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          '$_completedModulesCount/${PetSafetyLearningContent.modules.length} modules completed • Lessons & quizzes',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    key: const Key('open_learning_modules_button'),
+                    onPressed: _openLearningModules,
+                    child: const Text('Learn'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
         const SizedBox(height: 14),
         Wrap(
           spacing: 8,

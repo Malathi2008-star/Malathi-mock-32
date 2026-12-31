@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/emergency_contact.dart';
 import '../models/emergency_shelter.dart';
 import '../models/evacuation_plan.dart';
 import '../models/pet_content.dart';
@@ -9,6 +10,7 @@ import '../services/auth_service.dart';
 import '../services/pet_service.dart';
 import '../theme/app_theme.dart';
 import 'earthquake_safety_screen.dart';
+import 'emergency_contacts_screen.dart';
 import 'emergency_prep_checklist_screen.dart';
 import 'emergency_shelters_screen.dart';
 import 'evacuation_planner_screen.dart';
@@ -73,6 +75,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String? _preferredVetId;
   List<EmergencyShelter> _customShelters = const <EmergencyShelter>[];
   String? _preferredShelterId;
+  List<EmergencyContact> _customContacts = const <EmergencyContact>[];
+  String? _primaryContactId;
   EvacuationPlan? _evacuationPlan;
   bool _isLoading = true;
 
@@ -209,6 +213,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final customShelters = await _petService.loadCustomShelters(_user.email);
     final preferredShelterId =
         await _petService.loadPreferredShelterId(_user.email);
+    final customContacts = await _petService.loadCustomContacts(_user.email);
+    final primaryContactId =
+        await _petService.loadPrimaryContactId(_user.email);
     final evacPlan = await _petService.loadEvacuationPlan(_user.email);
     if (!mounted) {
       return;
@@ -222,6 +229,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _preferredVetId = preferredVetId;
       _customShelters = customShelters;
       _preferredShelterId = preferredShelterId;
+      _customContacts = customContacts;
+      _primaryContactId = primaryContactId;
       _evacuationPlan = evacPlan;
       _activePetId = (activePetId != null &&
               pets.any((pet) => pet.id == activePetId))
@@ -257,6 +266,52 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return _allPrepItems
         .where((item) => _completedPrepIds.contains(item.id))
         .length;
+  }
+
+  Future<void> _openEmergencyContacts() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => EmergencyContactsScreen(
+          initialCustomContacts: _customContacts,
+          initialPrimaryContactId: _primaryContactId,
+          ownerName: _displayName,
+          onAddContact: (contact) async {
+            final updated = await _petService.addCustomContact(
+              email: _user.email,
+              contact: contact,
+            );
+            if (mounted) {
+              setState(() => _customContacts = updated);
+            }
+            return updated;
+          },
+          onRemoveContact: (contactId) async {
+            final updated = await _petService.removeCustomContact(
+              email: _user.email,
+              contactId: contactId,
+            );
+            if (mounted) {
+              setState(() {
+                _customContacts = updated;
+                if (_primaryContactId == contactId) {
+                  _primaryContactId = null;
+                }
+              });
+            }
+            return updated;
+          },
+          onSetPrimary: (contactId) async {
+            await _petService.setPrimaryContactId(
+              email: _user.email,
+              contactId: contactId,
+            );
+            if (mounted) {
+              setState(() => _primaryContactId = contactId);
+            }
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _openEmergencyShelters() async {
@@ -1605,6 +1660,63 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   TextButton(
                     key: const Key('open_emergency_shelters_button'),
                     onPressed: _openEmergencyShelters,
+                    child: const Text('View'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          key: const Key('emergency_contacts_card'),
+          color: colors.errorContainer.withValues(alpha: 0.45),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _openEmergencyContacts,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: colors.error.withValues(alpha: 0.14),
+                      borderRadius: const BorderRadius.all(Radius.circular(14)),
+                    ),
+                    child: Icon(
+                      Icons.contact_phone_rounded,
+                      color: colors.error,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Emergency Contacts',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${_customContacts.length + EmergencyContactDefaults.sampleContacts.length} contacts • Vet hotlines, rescue & backup helpers.',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  TextButton(
+                    key: const Key('open_emergency_contacts_button'),
+                    onPressed: _openEmergencyContacts,
                     child: const Text('View'),
                   ),
                 ],

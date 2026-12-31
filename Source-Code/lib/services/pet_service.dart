@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/emergency_contact.dart';
 import '../models/emergency_shelter.dart';
 import '../models/evacuation_plan.dart';
 import '../models/pet_content.dart';
@@ -20,6 +21,8 @@ class PetService {
   static const String _preferredVetPrefix = 'petready_preferred_vet_v1_';
   static const String _sheltersPrefix = 'petready_shelters_v1_';
   static const String _preferredShelterPrefix = 'petready_preferred_shelter_v1_';
+  static const String _contactsPrefix = 'petready_emergency_contacts_v1_';
+  static const String _primaryContactPrefix = 'petready_primary_contact_v1_';
 
   Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
 
@@ -382,6 +385,70 @@ class PetService {
     }
   }
 
+  Future<List<EmergencyContact>> loadCustomContacts(String email) async {
+    final prefs = await _prefs();
+    final raw = prefs.getString(_userKey(_contactsPrefix, email));
+    if (raw == null || raw.isEmpty) {
+      return <EmergencyContact>[];
+    }
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      return decoded
+          .whereType<Map<String, dynamic>>()
+          .map(EmergencyContact.fromJson)
+          .toList();
+    } catch (_) {
+      return <EmergencyContact>[];
+    }
+  }
+
+  Future<List<EmergencyContact>> addCustomContact({
+    required String email,
+    required EmergencyContact contact,
+  }) async {
+    final prefs = await _prefs();
+    final current = await loadCustomContacts(email);
+    final updated = <EmergencyContact>[contact, ...current];
+    final encoded = jsonEncode(updated.map((entry) => entry.toJson()).toList());
+    await prefs.setString(_userKey(_contactsPrefix, email), encoded);
+    return updated;
+  }
+
+  Future<List<EmergencyContact>> removeCustomContact({
+    required String email,
+    required String contactId,
+  }) async {
+    final prefs = await _prefs();
+    final current = await loadCustomContacts(email);
+    final updated = current.where((entry) => entry.id != contactId).toList();
+    final encoded = jsonEncode(updated.map((entry) => entry.toJson()).toList());
+    await prefs.setString(_userKey(_contactsPrefix, email), encoded);
+
+    final primaryKey = _userKey(_primaryContactPrefix, email);
+    if (prefs.getString(primaryKey) == contactId) {
+      await prefs.remove(primaryKey);
+    }
+    return updated;
+  }
+
+  Future<String?> loadPrimaryContactId(String email) async {
+    final prefs = await _prefs();
+    return prefs.getString(_userKey(_primaryContactPrefix, email));
+  }
+
+  Future<void> setPrimaryContactId({
+    required String email,
+    required String? contactId,
+  }) async {
+    final prefs = await _prefs();
+    final key = _userKey(_primaryContactPrefix, email);
+    if (contactId == null || contactId.trim().isEmpty) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setString(key, contactId.trim());
+    }
+  }
+
   Future<Set<String>> loadReadUpdateIds(String email) async {
     final prefs = await _prefs();
     final list = prefs.getStringList(_userKey(_readUpdatesPrefix, email));
@@ -433,6 +500,10 @@ class PetService {
     final newShelterKey = _userKey(_sheltersPrefix, newNorm);
     final oldPrefShelterKey = _userKey(_preferredShelterPrefix, oldNorm);
     final newPrefShelterKey = _userKey(_preferredShelterPrefix, newNorm);
+    final oldContactsKey = _userKey(_contactsPrefix, oldNorm);
+    final newContactsKey = _userKey(_contactsPrefix, newNorm);
+    final oldPrimaryContactKey = _userKey(_primaryContactPrefix, oldNorm);
+    final newPrimaryContactKey = _userKey(_primaryContactPrefix, newNorm);
 
     final petsJson = prefs.getString(oldPetsKey);
     if (petsJson != null) {
@@ -498,6 +569,18 @@ class PetService {
     if (prefShelter != null) {
       await prefs.setString(newPrefShelterKey, prefShelter);
       await prefs.remove(oldPrefShelterKey);
+    }
+
+    final contactsJson = prefs.getString(oldContactsKey);
+    if (contactsJson != null) {
+      await prefs.setString(newContactsKey, contactsJson);
+      await prefs.remove(oldContactsKey);
+    }
+
+    final primaryContact = prefs.getString(oldPrimaryContactKey);
+    if (primaryContact != null) {
+      await prefs.setString(newPrimaryContactKey, primaryContact);
+      await prefs.remove(oldPrimaryContactKey);
     }
   }
 

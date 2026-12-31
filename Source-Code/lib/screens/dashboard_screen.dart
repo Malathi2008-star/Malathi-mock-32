@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/care_reminder.dart';
 import '../models/disaster_alert.dart';
 import '../models/emergency_contact.dart';
 import '../models/emergency_shelter.dart';
@@ -28,6 +29,7 @@ import 'medical_records_screen.dart';
 import 'pet_registration_screen.dart';
 import 'preparation_progress_screen.dart';
 import 'profile_screen.dart';
+import 'reminders_screen.dart';
 import 'vet_hospitals_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -91,6 +93,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Set<String> _acknowledgedAlertIds = const <String>{};
   Set<String> _completedLessonIds = const <String>{};
   Map<String, int> _moduleQuizScores = const <String, int>{};
+  List<CareReminder> _reminders = const <CareReminder>[];
   EvacuationPlan? _evacuationPlan;
   bool _isLoading = true;
 
@@ -235,6 +238,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final completedLessons =
         await _petService.loadCompletedLessonIds(_user.email);
     final quizScores = await _petService.loadModuleQuizScores(_user.email);
+    final reminders = await _petService.loadReminders(_user.email);
     final evacPlan = await _petService.loadEvacuationPlan(_user.email);
     if (!mounted) {
       return;
@@ -254,6 +258,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _acknowledgedAlertIds = ackAlerts;
       _completedLessonIds = completedLessons;
       _moduleQuizScores = quizScores;
+      _reminders = reminders;
       _evacuationPlan = evacPlan;
       _activePetId = (activePetId != null &&
               pets.any((pet) => pet.id == activePetId))
@@ -413,6 +418,65 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  int get _pendingRemindersCount =>
+      _reminders.where((r) => !r.isCompleted).length;
+
+  int get _overdueRemindersCount {
+    final now = DateTime.now();
+    return _reminders.where((r) => r.isOverdue(now)).length;
+  }
+
+  Future<void> _openReminders() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => RemindersScreen(
+          pets: _pets,
+          initialReminders: _reminders,
+          onAddReminder: (reminder) async {
+            final updated = await _petService.addReminder(
+              email: _user.email,
+              reminder: reminder,
+            );
+            if (mounted) {
+              setState(() => _reminders = updated);
+            }
+            return updated;
+          },
+          onUpdateReminder: (reminder) async {
+            final updated = await _petService.updateReminder(
+              email: _user.email,
+              reminder: reminder,
+            );
+            if (mounted) {
+              setState(() => _reminders = updated);
+            }
+            return updated;
+          },
+          onToggleCompleted: (reminderId) async {
+            final updated = await _petService.toggleReminderCompleted(
+              email: _user.email,
+              reminderId: reminderId,
+            );
+            if (mounted) {
+              setState(() => _reminders = updated);
+            }
+            return updated;
+          },
+          onRemoveReminder: (reminderId) async {
+            final updated = await _petService.removeReminder(
+              email: _user.email,
+              reminderId: reminderId,
+            );
+            if (mounted) {
+              setState(() => _reminders = updated);
+            }
+            return updated;
+          },
         ),
       ),
     );
@@ -2440,6 +2504,61 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     key: const Key('open_learning_modules_button'),
                     onPressed: _openLearningModules,
                     child: const Text('Learn'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          key: const Key('reminders_card'),
+          color: AppTheme.primaryCoral.withValues(alpha: 0.10),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _openReminders,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryCoral.withValues(alpha: 0.16),
+                      borderRadius: const BorderRadius.all(Radius.circular(12)),
+                    ),
+                    child: const Icon(
+                      Icons.notifications_active_rounded,
+                      color: AppTheme.primaryCoral,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Vaccination & Safety Reminders',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          _overdueRemindersCount > 0
+                              ? '$_pendingRemindersCount pending • $_overdueRemindersCount overdue'
+                              : '$_pendingRemindersCount pending • Boosters & kit checks',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  TextButton(
+                    key: const Key('open_reminders_button'),
+                    onPressed: _openReminders,
+                    child: const Text('View'),
                   ),
                 ],
               ),

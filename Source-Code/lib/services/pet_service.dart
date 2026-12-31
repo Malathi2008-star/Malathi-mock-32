@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/care_reminder.dart';
 import '../models/emergency_contact.dart';
 import '../models/emergency_shelter.dart';
 import '../models/evacuation_plan.dart';
@@ -28,6 +29,8 @@ class PetService {
   static const String _ackAlertsPrefix = 'petready_ack_alerts_v1_';
   static const String _completedLessonsPrefix = 'petready_completed_lessons_v1_';
   static const String _quizScoresPrefix = 'petready_quiz_scores_v1_';
+  static const String _remindersPrefix = 'petready_reminders_v1_';
+  static const String _remindersSeededPrefix = 'petready_reminders_seeded_v1_';
 
   Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
 
@@ -591,6 +594,98 @@ class PetService {
     return current;
   }
 
+  Future<List<CareReminder>> loadReminders(String email) async {
+    final prefs = await _prefs();
+    final key = _userKey(_remindersPrefix, email);
+    final seededKey = _userKey(_remindersSeededPrefix, email);
+
+    final alreadySeeded = prefs.getBool(seededKey) ?? false;
+    if (!alreadySeeded) {
+      final starters = CareReminderDefaults.starterReminders();
+      final encoded =
+          jsonEncode(starters.map((entry) => entry.toJson()).toList());
+      await prefs.setString(key, encoded);
+      await prefs.setBool(seededKey, true);
+      return starters;
+    }
+
+    final raw = prefs.getString(key);
+    if (raw == null || raw.isEmpty) {
+      return <CareReminder>[];
+    }
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      return decoded
+          .whereType<Map<String, dynamic>>()
+          .map(CareReminder.fromJson)
+          .toList();
+    } catch (_) {
+      return <CareReminder>[];
+    }
+  }
+
+  Future<List<CareReminder>> addReminder({
+    required String email,
+    required CareReminder reminder,
+  }) async {
+    final prefs = await _prefs();
+    final current = await loadReminders(email);
+    final updated = <CareReminder>[reminder, ...current];
+    await _saveReminders(prefs, email, updated);
+    return updated;
+  }
+
+  Future<List<CareReminder>> updateReminder({
+    required String email,
+    required CareReminder reminder,
+  }) async {
+    final prefs = await _prefs();
+    final current = await loadReminders(email);
+    final updated = current
+        .map((existing) => existing.id == reminder.id ? reminder : existing)
+        .toList();
+    await _saveReminders(prefs, email, updated);
+    return updated;
+  }
+
+  Future<List<CareReminder>> toggleReminderCompleted({
+    required String email,
+    required String reminderId,
+  }) async {
+    final prefs = await _prefs();
+    final current = await loadReminders(email);
+    final updated = current.map((existing) {
+      if (existing.id != reminderId) {
+        return existing;
+      }
+      return existing.copyWith(isCompleted: !existing.isCompleted);
+    }).toList();
+    await _saveReminders(prefs, email, updated);
+    return updated;
+  }
+
+  Future<List<CareReminder>> removeReminder({
+    required String email,
+    required String reminderId,
+  }) async {
+    final prefs = await _prefs();
+    final current = await loadReminders(email);
+    final updated =
+        current.where((existing) => existing.id != reminderId).toList();
+    await _saveReminders(prefs, email, updated);
+    return updated;
+  }
+
+  Future<void> _saveReminders(
+    SharedPreferences prefs,
+    String email,
+    List<CareReminder> reminders,
+  ) async {
+    final encoded =
+        jsonEncode(reminders.map((entry) => entry.toJson()).toList());
+    await prefs.setString(_userKey(_remindersPrefix, email), encoded);
+  }
+
   Future<Set<String>> loadReadUpdateIds(String email) async {
     final prefs = await _prefs();
     final list = prefs.getStringList(_userKey(_readUpdatesPrefix, email));
@@ -654,6 +749,10 @@ class PetService {
     final newLessonsKey = _userKey(_completedLessonsPrefix, newNorm);
     final oldQuizKey = _userKey(_quizScoresPrefix, oldNorm);
     final newQuizKey = _userKey(_quizScoresPrefix, newNorm);
+    final oldRemindersKey = _userKey(_remindersPrefix, oldNorm);
+    final newRemindersKey = _userKey(_remindersPrefix, newNorm);
+    final oldRemSeededKey = _userKey(_remindersSeededPrefix, oldNorm);
+    final newRemSeededKey = _userKey(_remindersSeededPrefix, newNorm);
 
     final petsJson = prefs.getString(oldPetsKey);
     if (petsJson != null) {
@@ -755,6 +854,18 @@ class PetService {
     if (quizJson != null) {
       await prefs.setString(newQuizKey, quizJson);
       await prefs.remove(oldQuizKey);
+    }
+
+    final remindersJson = prefs.getString(oldRemindersKey);
+    if (remindersJson != null) {
+      await prefs.setString(newRemindersKey, remindersJson);
+      await prefs.remove(oldRemindersKey);
+    }
+
+    final remSeeded = prefs.getBool(oldRemSeededKey);
+    if (remSeeded != null) {
+      await prefs.setBool(newRemSeededKey, remSeeded);
+      await prefs.remove(oldRemSeededKey);
     }
   }
 

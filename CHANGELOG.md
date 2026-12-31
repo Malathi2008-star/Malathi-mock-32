@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [1bb52ea] - 2026-12-31 14:48:18 IST
+
+- **Progression**: `9d10b63` --> `b0068cc` --> `1bb52ea`
+- **Old Commit Hash**: `9d10b63` (changelog commit: `b0068cc`)
+- **New Commit Hash**: `1bb52ea`
+- **Timestamp (IST)**: `2026-12-31 14:48:18 IST`
+- **Commit Message**: `feat(emergency): add emergency contact information directory`
+
+### Progression Summary
+Added `ContactCategory`, `EmergencyContact` model, and clearly labeled offline sample helplines (`EmergencyContactDefaults`) in `Source-Code/lib/models/emergency_contact.dart`.
+Extended `PetService` with per-user custom contact CRUD (`loadCustomContacts`, `addCustomContact`, `removeCustomContact`), primary contact pinning, and email migration support.
+Built `EmergencyContactsScreen` (`Source-Code/lib/screens/emergency_contacts_screen.dart`) with search, category and custom filters, one-tap copy phone buttons, add-contact form with validation, primary pinning, and a shareable Emergency Contact Card.
+Added an Emergency Contacts card on the Emergency tab in `DashboardScreen` and added unit and widget tests in `Source-Code/test/emergency_contacts_test.dart`.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`, `2026-12-31__14-25-57.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [9d10b63] - 2026-12-31 14:45:29 IST
 
 - **Progression**: `2da0e7a` --> `dbe0a3d` --> `9d10b63`

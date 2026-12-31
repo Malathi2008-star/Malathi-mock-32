@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [19e015a] - 2026-12-31 14:24:36 IST
+
+- **Progression**: `d23983e` --> `08c2711` --> `19e015a`
+- **Old Commit Hash**: `d23983e` (changelog commit: `08c2711`)
+- **New Commit Hash**: `19e015a`
+- **Timestamp (IST)**: `2026-12-31 14:24:36 IST`
+- **Commit Message**: `feat(safety): add flood safety instructions screen for pets`
+
+### Progression Summary
+Added `FloodSafetyContent` (`Source-Code/lib/models/flood_safety_content.dart`) with structured Before, During, and After flood Do/Avoid guides, species-specific tips (Dogs, Cats, Birds & Small Pets), and emergency warning signs.
+Built `FloodSafetyScreen` (`Source-Code/lib/screens/flood_safety_screen.dart`) with interactive phase chips, species guidance cards, vet warning-sign alert box, and quick-action buttons to open the checklist and evacuation planner.
+Added a Flood Safety Instructions card to the Emergency tab in `DashboardScreen` wired with navigation callbacks to `FloodSafetyScreen`.
+Added unit and widget tests in `Source-Code/test/flood_safety_test.dart` covering content completeness, phase switching, and quick-action callbacks.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [d23983e] - 2026-12-31 13:28:02 IST
 
 - **Progression**: `7fd932c` --> `0dd4960` --> `d23983e`

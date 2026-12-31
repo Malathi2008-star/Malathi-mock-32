@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [95b27e8] - 2026-12-31 12:53:01 IST
+
+- **Progression**: `05e8d3b` --> `1f5ebbd` --> `95b27e8`
+- **Old Commit Hash**: `05e8d3b` (changelog commit: `1f5ebbd`)
+- **New Commit Hash**: `95b27e8`
+- **Timestamp (IST)**: `2026-12-31 12:53:01 IST`
+- **Commit Message**: `feat(auth): add PetReady user registration page with validation`
+
+### Progression Summary
+Added a modern Material 3 PetReady user registration screen (`Source-Code/lib/screens/register_screen.dart`) matching the frosted-glass card and pet-themed background.
+Included full name, email address, mobile number, password, and confirm password fields with independent visibility toggles and live password rule chips.
+Extended `Validators` with full name, 10-15 digit mobile number, and password confirmation match checks, and wired login-to-registration navigation in `app.dart`.
+Added unit and widget tests in `Source-Code/test/register_screen_test.dart` and updated `widget_test.dart` to verify navigating to registration from login.
+
+### Keylogger Report
+A log file (`2026-12-31__12-24-37.log`) exists in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, its contents were not read and it was left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [05e8d3b] - 2026-12-31 12:49:53 IST
 
 - **Progression**: `a398699` --> `05e8d3b`

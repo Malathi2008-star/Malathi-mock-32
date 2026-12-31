@@ -7,13 +7,13 @@ import '../models/evacuation_plan.dart';
 import '../models/learning_module.dart';
 import '../models/medical_record.dart';
 import '../models/pet_content.dart';
+import '../models/preparation_progress.dart';
 import '../models/user_account.dart';
 import '../models/vet_hospital.dart';
 import '../services/auth_service.dart';
 import '../services/pet_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/global_search.dart';
-import '../utils/readiness_tracker.dart';
 import 'disaster_alerts_screen.dart';
 import 'earthquake_safety_screen.dart';
 import 'emergency_contacts_screen.dart';
@@ -26,8 +26,8 @@ import 'global_search_screen.dart';
 import 'learning_modules_screen.dart';
 import 'medical_records_screen.dart';
 import 'pet_registration_screen.dart';
+import 'preparation_progress_screen.dart';
 import 'profile_screen.dart';
-import 'readiness_tracker_screen.dart';
 import 'vet_hospitals_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -291,49 +291,43 @@ class _DashboardScreenState extends State<DashboardScreen> {
         .length;
   }
 
-  ReadinessSnapshot _buildReadinessSnapshot() {
-    return ReadinessTracker.calculate(
+  PreparationProgressSnapshot get _readinessSnapshot {
+    return PreparationProgressSnapshot.compute(
       pets: _pets,
-      completedPrepIds: _completedPrepIds,
-      customPrepItems: _customPrepItems,
+      totalPrepItems: _allPrepItems.length,
+      completedPrepItems: _completedPrepCount,
       evacuationPlan: _evacuationPlan,
-      customVets: _customVetHospitals,
-      preferredVetId: _preferredVetId,
-      customShelters: _customShelters,
-      preferredShelterId: _preferredShelterId,
-      customContacts: _customContacts,
-      primaryContactId: _primaryContactId,
+      customVetCount: _customVetHospitals.length,
+      customShelterCount: _customShelters.length,
+      customContactCount: _customContacts.length,
       medicalRecords: _medicalRecords,
       acknowledgedAlertIds: _acknowledgedAlertIds,
       completedLessonIds: _completedLessonIds,
     );
   }
 
-  Future<void> _openReadinessTracker() async {
+  Future<void> _openPreparationProgress() async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(
-        builder: (_) => ReadinessTrackerScreen(
-          snapshot: _buildReadinessSnapshot(),
-          onOpenCategory: _handleReadinessCategoryTap,
+        builder: (_) => PreparationProgressScreen(
+          snapshot: _readinessSnapshot,
+          ownerName: _displayName,
+          onNavigatePillar: _handlePillarNavigation,
         ),
       ),
     );
   }
 
-  void _handleReadinessCategoryTap(String categoryId) {
+  void _handlePillarNavigation(String pillarId) {
     Navigator.of(context).pop();
-    switch (categoryId) {
-      case 'pets':
-        setState(() => _selectedTab = 1);
+    switch (pillarId) {
       case 'checklist':
         _openPrepChecklist();
-      case 'evac':
+      case 'evacuation':
         _openEvacuationPlanner();
-      case 'vet':
-        _openVetHospitals();
-      case 'shelter':
-        _openEmergencyShelters();
-      case 'contacts':
+      case 'pets':
+        setState(() => _selectedTab = 1);
+      case 'network':
         _openEmergencyContacts();
       case 'medical':
         _openMedicalRecords();
@@ -344,17 +338,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
   }
 
-  Widget _buildReadinessCard(BuildContext context) {
+  Widget _buildReadinessTrackerCard(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final snapshot = _buildReadinessSnapshot();
+    final snapshot = _readinessSnapshot;
 
     return Card(
       key: const Key('readiness_tracker_card'),
       color: AppTheme.secondaryTeal.withValues(alpha: 0.10),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: _openReadinessTracker,
+        onTap: _openPreparationProgress,
         child: Padding(
           padding: const EdgeInsets.all(14),
           child: Column(
@@ -380,13 +374,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'Emergency Preparation Progress',
+                          'Preparation Progress Tracker',
                           style: theme.textTheme.titleSmall?.copyWith(
                             fontWeight: FontWeight.w800,
                           ),
                         ),
                         Text(
-                          '${snapshot.statusLabel} • ${snapshot.completedCategoriesCount}/${snapshot.categories.length} areas complete',
+                          '${snapshot.tier.label} • ${snapshot.completedPillarsCount}/${snapshot.totalPillarsCount} pillars complete',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: colors.onSurfaceVariant,
                           ),
@@ -396,7 +390,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                   Text(
                     '${snapshot.overallPercent}%',
-                    key: const Key('dashboard_readiness_percent'),
+                    key: const Key('home_readiness_percent'),
                     style: const TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w900,
@@ -1379,9 +1373,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(height: 16),
         _buildHeroCard(context),
         const SizedBox(height: 14),
-        _buildReadinessCard(context),
-        const SizedBox(height: 12),
         _buildAlertsBanner(context),
+        const SizedBox(height: 12),
+        _buildReadinessTrackerCard(context),
         const SizedBox(height: 18),
         _SectionHeader(
           title: 'Registered Pets',
@@ -1773,8 +1767,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
         const SizedBox(height: 16),
-        _buildReadinessCard(context),
-        const SizedBox(height: 12),
         Card(
           key: const Key('prep_readiness_card'),
           color: AppTheme.secondaryTeal.withValues(alpha: 0.12),

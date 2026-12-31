@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/emergency_contact.dart';
 import '../models/emergency_shelter.dart';
 import '../models/evacuation_plan.dart';
+import '../models/medical_record.dart';
 import '../models/pet_content.dart';
 import '../models/vet_hospital.dart';
 
@@ -23,6 +24,7 @@ class PetService {
   static const String _preferredShelterPrefix = 'petready_preferred_shelter_v1_';
   static const String _contactsPrefix = 'petready_emergency_contacts_v1_';
   static const String _primaryContactPrefix = 'petready_primary_contact_v1_';
+  static const String _medicalRecordsPrefix = 'petready_medical_records_v1_';
 
   Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
 
@@ -449,6 +451,61 @@ class PetService {
     }
   }
 
+  Future<List<MedicalRecord>> loadMedicalRecords(String email) async {
+    final prefs = await _prefs();
+    final raw = prefs.getString(_userKey(_medicalRecordsPrefix, email));
+    if (raw == null || raw.isEmpty) {
+      return <MedicalRecord>[];
+    }
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      return decoded
+          .whereType<Map<String, dynamic>>()
+          .map(MedicalRecord.fromJson)
+          .toList();
+    } catch (_) {
+      return <MedicalRecord>[];
+    }
+  }
+
+  Future<List<MedicalRecord>> addMedicalRecord({
+    required String email,
+    required MedicalRecord record,
+  }) async {
+    final prefs = await _prefs();
+    final current = await loadMedicalRecords(email);
+    final updated = <MedicalRecord>[record, ...current];
+    final encoded = jsonEncode(updated.map((entry) => entry.toJson()).toList());
+    await prefs.setString(_userKey(_medicalRecordsPrefix, email), encoded);
+    return updated;
+  }
+
+  Future<List<MedicalRecord>> updateMedicalRecord({
+    required String email,
+    required MedicalRecord record,
+  }) async {
+    final prefs = await _prefs();
+    final current = await loadMedicalRecords(email);
+    final updated = current
+        .map((existing) => existing.id == record.id ? record : existing)
+        .toList();
+    final encoded = jsonEncode(updated.map((entry) => entry.toJson()).toList());
+    await prefs.setString(_userKey(_medicalRecordsPrefix, email), encoded);
+    return updated;
+  }
+
+  Future<List<MedicalRecord>> removeMedicalRecord({
+    required String email,
+    required String recordId,
+  }) async {
+    final prefs = await _prefs();
+    final current = await loadMedicalRecords(email);
+    final updated = current.where((entry) => entry.id != recordId).toList();
+    final encoded = jsonEncode(updated.map((entry) => entry.toJson()).toList());
+    await prefs.setString(_userKey(_medicalRecordsPrefix, email), encoded);
+    return updated;
+  }
+
   Future<Set<String>> loadReadUpdateIds(String email) async {
     final prefs = await _prefs();
     final list = prefs.getStringList(_userKey(_readUpdatesPrefix, email));
@@ -504,6 +561,8 @@ class PetService {
     final newContactsKey = _userKey(_contactsPrefix, newNorm);
     final oldPrimaryContactKey = _userKey(_primaryContactPrefix, oldNorm);
     final newPrimaryContactKey = _userKey(_primaryContactPrefix, newNorm);
+    final oldMedicalKey = _userKey(_medicalRecordsPrefix, oldNorm);
+    final newMedicalKey = _userKey(_medicalRecordsPrefix, newNorm);
 
     final petsJson = prefs.getString(oldPetsKey);
     if (petsJson != null) {
@@ -581,6 +640,12 @@ class PetService {
     if (primaryContact != null) {
       await prefs.setString(newPrimaryContactKey, primaryContact);
       await prefs.remove(oldPrimaryContactKey);
+    }
+
+    final medicalJson = prefs.getString(oldMedicalKey);
+    if (medicalJson != null) {
+      await prefs.setString(newMedicalKey, medicalJson);
+      await prefs.remove(oldMedicalKey);
     }
   }
 

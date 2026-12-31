@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/emergency_contact.dart';
 import '../models/emergency_shelter.dart';
 import '../models/evacuation_plan.dart';
+import '../models/medical_record.dart';
 import '../models/pet_content.dart';
 import '../models/user_account.dart';
 import '../models/vet_hospital.dart';
@@ -16,6 +17,7 @@ import 'emergency_shelters_screen.dart';
 import 'evacuation_planner_screen.dart';
 import 'fire_safety_screen.dart';
 import 'flood_safety_screen.dart';
+import 'medical_records_screen.dart';
 import 'pet_registration_screen.dart';
 import 'profile_screen.dart';
 import 'vet_hospitals_screen.dart';
@@ -77,6 +79,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   String? _preferredShelterId;
   List<EmergencyContact> _customContacts = const <EmergencyContact>[];
   String? _primaryContactId;
+  List<MedicalRecord> _medicalRecords = const <MedicalRecord>[];
   EvacuationPlan? _evacuationPlan;
   bool _isLoading = true;
 
@@ -216,6 +219,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final customContacts = await _petService.loadCustomContacts(_user.email);
     final primaryContactId =
         await _petService.loadPrimaryContactId(_user.email);
+    final medicalRecords = await _petService.loadMedicalRecords(_user.email);
     final evacPlan = await _petService.loadEvacuationPlan(_user.email);
     if (!mounted) {
       return;
@@ -231,6 +235,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _preferredShelterId = preferredShelterId;
       _customContacts = customContacts;
       _primaryContactId = primaryContactId;
+      _medicalRecords = medicalRecords;
       _evacuationPlan = evacPlan;
       _activePetId = (activePetId != null &&
               pets.any((pet) => pet.id == activePetId))
@@ -266,6 +271,49 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return _allPrepItems
         .where((item) => _completedPrepIds.contains(item.id))
         .length;
+  }
+
+  Future<void> _openMedicalRecords({String? initialPetId}) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => MedicalRecordsScreen(
+          pets: _pets,
+          initialRecords: _medicalRecords,
+          initialPetId: initialPetId,
+          ownerName: _displayName,
+          onAddRecord: (record) async {
+            final updated = await _petService.addMedicalRecord(
+              email: _user.email,
+              record: record,
+            );
+            if (mounted) {
+              setState(() => _medicalRecords = updated);
+            }
+            return updated;
+          },
+          onUpdateRecord: (record) async {
+            final updated = await _petService.updateMedicalRecord(
+              email: _user.email,
+              record: record,
+            );
+            if (mounted) {
+              setState(() => _medicalRecords = updated);
+            }
+            return updated;
+          },
+          onRemoveRecord: (recordId) async {
+            final updated = await _petService.removeMedicalRecord(
+              email: _user.email,
+              recordId: recordId,
+            );
+            if (mounted) {
+              setState(() => _medicalRecords = updated);
+            }
+            return updated;
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _openEmergencyContacts() async {
@@ -759,6 +807,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Navigator.of(sheetContext).pop();
           _toggleVaccination(pet);
         },
+        onOpenMedicalRecords: () {
+          Navigator.of(sheetContext).pop();
+          _openMedicalRecords(initialPetId: pet.id);
+        },
         onEdit: () {
           Navigator.of(sheetContext).pop();
           _openEditPetScreen(pet);
@@ -1107,6 +1159,61 @@ class _DashboardScreenState extends State<DashboardScreen> {
             vaccinatedCount: _vaccinatedPetCount,
             dueCount: _duePetCount,
             activePetName: _activePet?.name ?? '',
+          ),
+          const SizedBox(height: 12),
+          Card(
+            key: const Key('medical_records_card'),
+            color: AppTheme.secondaryTeal.withValues(alpha: 0.10),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _openMedicalRecords(),
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: AppTheme.secondaryTeal.withValues(alpha: 0.16),
+                        borderRadius: const BorderRadius.all(
+                          Radius.circular(12),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.medical_information_rounded,
+                        color: AppTheme.secondaryTeal,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Pet Medical Records',
+                            style: theme.textTheme.titleSmall?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            '${_medicalRecords.length} record${_medicalRecords.length == 1 ? '' : 's'} • Vaccines, meds & vet notes.',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton(
+                      key: const Key('open_medical_records_button'),
+                      onPressed: () => _openMedicalRecords(),
+                      child: const Text('Manage'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
           const SizedBox(height: 14),
           Row(
@@ -2429,6 +2536,7 @@ class _PetDetailSheet extends StatelessWidget {
     required this.isActive,
     required this.onSetActive,
     required this.onToggleVaccination,
+    required this.onOpenMedicalRecords,
     required this.onEdit,
     required this.onRemove,
   });
@@ -2437,6 +2545,7 @@ class _PetDetailSheet extends StatelessWidget {
   final bool isActive;
   final VoidCallback onSetActive;
   final VoidCallback onToggleVaccination;
+  final VoidCallback onOpenMedicalRecords;
   final VoidCallback onEdit;
   final VoidCallback onRemove;
 
@@ -2544,6 +2653,13 @@ class _PetDetailSheet extends StatelessWidget {
                     ? 'Mark vaccination as due'
                     : 'Mark as vaccinated',
               ),
+            ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const Key('detail_medical_records_button'),
+              onPressed: onOpenMedicalRecords,
+              icon: const Icon(Icons.medical_information_outlined),
+              label: const Text('Medical records'),
             ),
             const SizedBox(height: 8),
             Row(

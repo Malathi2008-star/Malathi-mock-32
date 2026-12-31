@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [86149a9] - 2026-12-31 15:47:34 IST
+
+- **Progression**: `142ebc7` --> `275cae3` --> `86149a9`
+- **Old Commit Hash**: `142ebc7` (changelog commit: `275cae3`)
+- **New Commit Hash**: `86149a9`
+- **Timestamp (IST)**: `2026-12-31 15:47:34 IST`
+- **Commit Message**: `feat(app): integrate all PetReady features with quick access and unified search`
+
+### Progression Summary
+Expanded `GlobalSearchEngine` and `GlobalSearchScreen` to index vaccination & safety reminders, safety learning modules, disaster alerts, evacuation planner, checklist, and readiness tracker alongside all existing categories.
+Added a horizontal Quick Access hub strip to the Home tab of `DashboardScreen` with one-tap navigation to Evac Plan, Checklist, Vets, Shelters, Contacts, Medical, Reminders, and Learn, plus full search result routing.
+Replaced the template placeholders in `README.md` with complete PetReady feature documentation, project structure, and run commands.
+Added an end-to-end integration test (`Source-Code/test/petready_integration_test.dart`) covering registration, integrated dashboard, global search navigation, and secure logout confirmation.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`, `2026-12-31__14-25-57.log`, `2026-12-31__15-01-49.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [142ebc7] - 2026-12-31 15:45:07 IST
 
 - **Progression**: `8508733` --> `ea0dd0e` --> `142ebc7`

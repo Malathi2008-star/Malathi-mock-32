@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [416d8ab] - 2026-12-31 13:01:36 IST
+
+- **Progression**: `98c8683` --> `a024775` --> `416d8ab`
+- **Old Commit Hash**: `98c8683` (changelog commit: `a024775`)
+- **New Commit Hash**: `416d8ab`
+- **Timestamp (IST)**: `2026-12-31 13:01:36 IST`
+- **Commit Message**: `feat(auth): add secure 3-step forgot password reset flow`
+
+### Progression Summary
+Added time-limited, single-use 6-digit OTP reset support in `AuthService` with salted digest storage, 10-minute expiration, 5-attempt lockout, old-password reuse rejection, and session revocation.
+Added `ForgotPasswordScreen` (`Source-Code/lib/screens/forgot_password_screen.dart`) featuring a 3-step progress flow (Email, Verify Code, New Password), visibility toggles, live rule chips, and inline feedback banners.
+Added `Validators.validateResetCode` and wired `LoginScreen` and `PetReadyApp` to navigate to the full reset screen and return to login with confirmation feedback.
+Added unit and end-to-end widget tests in `Source-Code/test/forgot_password_test.dart` covering code validation, lockout, session revocation, and password reset completion.
+
+### Keylogger Report
+A log file (`2026-12-31__12-24-37.log`) exists in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, its contents were not read and it was left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [98c8683] - 2026-12-31 12:58:52 IST
 
 - **Progression**: `95b27e8` --> `4596cba` --> `98c8683`

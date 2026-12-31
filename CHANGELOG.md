@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [2874a5d] - 2026-12-31 15:24:30 IST
+
+- **Progression**: `40f7eac` --> `2e95bea` --> `2874a5d`
+- **Old Commit Hash**: `40f7eac` (changelog commit: `2e95bea`)
+- **New Commit Hash**: `2874a5d`
+- **Timestamp (IST)**: `2026-12-31 15:24:30 IST`
+- **Commit Message**: `feat(readiness): add emergency preparation progress tracker`
+
+### Progression Summary
+Added `ReadinessCategory`, `ReadinessSnapshot`, and `ReadinessTracker.calculate` (`Source-Code/lib/utils/readiness_tracker.dart`) aggregating live progress across 9 PetReady areas (pets/vaccines, checklist, evacuation plan, vets, shelters, contacts, medical records, alerts, and learning modules).
+Built `ReadinessTrackerScreen` (`Source-Code/lib/screens/readiness_tracker_screen.dart`) with a circular overall readiness gauge, tier status label, top recommended next steps, status filters (`All`, `In progress`, `Completed`), and tap-to-open category cards.
+Added the Emergency Preparation Progress card to both the Home and Emergency tabs in `DashboardScreen` with direct navigation into each readiness area.
+Added unit and widget tests in `Source-Code/test/readiness_tracker_test.dart` covering 0% and 100% readiness calculations, filtering, and category navigation callbacks.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`, `2026-12-31__14-25-57.log`, `2026-12-31__15-01-49.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [40f7eac] - 2026-12-31 15:22:32 IST
 
 - **Progression**: `8e3e5e1` --> `f33e9a2` --> `40f7eac`

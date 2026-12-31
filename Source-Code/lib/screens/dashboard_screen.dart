@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/disaster_alert.dart';
 import '../models/emergency_contact.dart';
 import '../models/emergency_shelter.dart';
 import '../models/evacuation_plan.dart';
@@ -11,6 +12,7 @@ import '../services/auth_service.dart';
 import '../services/pet_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/global_search.dart';
+import 'disaster_alerts_screen.dart';
 import 'earthquake_safety_screen.dart';
 import 'emergency_contacts_screen.dart';
 import 'emergency_prep_checklist_screen.dart';
@@ -82,6 +84,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<EmergencyContact> _customContacts = const <EmergencyContact>[];
   String? _primaryContactId;
   List<MedicalRecord> _medicalRecords = const <MedicalRecord>[];
+  Set<String> _acknowledgedAlertIds = const <String>{};
   EvacuationPlan? _evacuationPlan;
   bool _isLoading = true;
 
@@ -222,6 +225,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final primaryContactId =
         await _petService.loadPrimaryContactId(_user.email);
     final medicalRecords = await _petService.loadMedicalRecords(_user.email);
+    final ackAlerts = await _petService.loadAcknowledgedAlertIds(_user.email);
     final evacPlan = await _petService.loadEvacuationPlan(_user.email);
     if (!mounted) {
       return;
@@ -238,6 +242,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _customContacts = customContacts;
       _primaryContactId = primaryContactId;
       _medicalRecords = medicalRecords;
+      _acknowledgedAlertIds = ackAlerts;
       _evacuationPlan = evacPlan;
       _activePetId = (activePetId != null &&
               pets.any((pet) => pet.id == activePetId))
@@ -273,6 +278,117 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return _allPrepItems
         .where((item) => _completedPrepIds.contains(item.id))
         .length;
+  }
+
+  int get _unreviewedAlertCount {
+    return DisasterAlertDefaults.sampleAlerts
+        .where((alert) => !_acknowledgedAlertIds.contains(alert.id))
+        .length;
+  }
+
+  Future<void> _openDisasterAlerts() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => DisasterAlertsScreen(
+          initialAcknowledgedIds: _acknowledgedAlertIds,
+          onToggleAcknowledge: (alertId) async {
+            final updated = await _petService.toggleAlertAcknowledged(
+              email: _user.email,
+              alertId: alertId,
+            );
+            if (mounted) {
+              setState(() => _acknowledgedAlertIds = updated);
+            }
+            return updated;
+          },
+          onOpenLinkedGuide: _openAlertLinkedGuide,
+        ),
+      ),
+    );
+  }
+
+  void _openAlertLinkedGuide(String guideKey) {
+    switch (guideKey) {
+      case 'screen_flood':
+        _openFloodSafety();
+      case 'screen_fire':
+        _openFireSafety();
+      case 'screen_earthquake':
+        _openEarthquakeSafety();
+      case 'screen_evac':
+        _openEvacuationPlanner();
+      default:
+        for (final guide in PetReadyContent.emergencyGuides) {
+          if (guide.id == guideKey) {
+            _openEmergencyGuide(guide);
+            return;
+          }
+        }
+        setState(() => _selectedTab = 2);
+    }
+  }
+
+  Widget _buildAlertsBanner(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final unreviewed = _unreviewedAlertCount;
+    final total = DisasterAlertDefaults.sampleAlerts.length;
+
+    return Card(
+      key: const Key('disaster_alerts_banner'),
+      color: colors.errorContainer.withValues(alpha: 0.72),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: _openDisasterAlerts,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: colors.error.withValues(alpha: 0.16),
+                  borderRadius: const BorderRadius.all(Radius.circular(12)),
+                ),
+                child: Icon(
+                  Icons.warning_amber_rounded,
+                  color: colors.error,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Disaster Alerts & Warnings',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: colors.onErrorContainer,
+                      ),
+                    ),
+                    Text(
+                      unreviewed > 0
+                          ? '$unreviewed unreviewed of $total sample alerts'
+                          : 'All $total sample alerts reviewed',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: colors.onErrorContainer,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                key: const Key('open_disaster_alerts_button'),
+                onPressed: _openDisasterAlerts,
+                child: const Text('View'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _openGlobalSearch({String initialQuery = ''}) async {
@@ -1082,7 +1198,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         const SizedBox(height: 16),
         _buildHeroCard(context),
-        const SizedBox(height: 22),
+        const SizedBox(height: 14),
+        _buildAlertsBanner(context),
+        const SizedBox(height: 18),
         _SectionHeader(
           title: 'Registered Pets',
           actionLabel: 'Manage',
@@ -2097,6 +2215,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
             color: colors.onSurfaceVariant,
           ),
         ),
+        const SizedBox(height: 14),
+        _buildAlertsBanner(context),
         const SizedBox(height: 14),
         Wrap(
           spacing: 8,

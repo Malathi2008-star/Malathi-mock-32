@@ -25,6 +25,7 @@ class PetService {
   static const String _contactsPrefix = 'petready_emergency_contacts_v1_';
   static const String _primaryContactPrefix = 'petready_primary_contact_v1_';
   static const String _medicalRecordsPrefix = 'petready_medical_records_v1_';
+  static const String _ackAlertsPrefix = 'petready_ack_alerts_v1_';
 
   Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
 
@@ -506,6 +507,28 @@ class PetService {
     return updated;
   }
 
+  Future<Set<String>> loadAcknowledgedAlertIds(String email) async {
+    final prefs = await _prefs();
+    final list = prefs.getStringList(_userKey(_ackAlertsPrefix, email));
+    return list?.toSet() ?? <String>{};
+  }
+
+  Future<Set<String>> toggleAlertAcknowledged({
+    required String email,
+    required String alertId,
+  }) async {
+    final prefs = await _prefs();
+    final key = _userKey(_ackAlertsPrefix, email);
+    final current = prefs.getStringList(key)?.toSet() ?? <String>{};
+    if (current.contains(alertId)) {
+      current.remove(alertId);
+    } else {
+      current.add(alertId);
+    }
+    await prefs.setStringList(key, current.toList());
+    return current;
+  }
+
   Future<Set<String>> loadReadUpdateIds(String email) async {
     final prefs = await _prefs();
     final list = prefs.getStringList(_userKey(_readUpdatesPrefix, email));
@@ -563,6 +586,8 @@ class PetService {
     final newPrimaryContactKey = _userKey(_primaryContactPrefix, newNorm);
     final oldMedicalKey = _userKey(_medicalRecordsPrefix, oldNorm);
     final newMedicalKey = _userKey(_medicalRecordsPrefix, newNorm);
+    final oldAckKey = _userKey(_ackAlertsPrefix, oldNorm);
+    final newAckKey = _userKey(_ackAlertsPrefix, newNorm);
 
     final petsJson = prefs.getString(oldPetsKey);
     if (petsJson != null) {
@@ -646,6 +671,12 @@ class PetService {
     if (medicalJson != null) {
       await prefs.setString(newMedicalKey, medicalJson);
       await prefs.remove(oldMedicalKey);
+    }
+
+    final ackIds = prefs.getStringList(oldAckKey);
+    if (ackIds != null) {
+      await prefs.setStringList(newAckKey, ackIds);
+      await prefs.remove(oldAckKey);
     }
   }
 

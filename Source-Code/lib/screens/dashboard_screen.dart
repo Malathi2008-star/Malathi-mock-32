@@ -37,6 +37,7 @@ class DashboardScreen extends StatefulWidget {
     super.key,
     required this.user,
     required this.onSignOut,
+    this.onSignOutAndForgetDevice,
     this.petService,
     this.authService,
     this.onProfileUpdated,
@@ -44,6 +45,7 @@ class DashboardScreen extends StatefulWidget {
 
   final UserAccount user;
   final VoidCallback onSignOut;
+  final VoidCallback? onSignOutAndForgetDevice;
   final PetService? petService;
   final AuthService? authService;
   final ValueChanged<UserAccount>? onProfileUpdated;
@@ -1288,6 +1290,92 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  Future<void> _confirmSignOut() async {
+    var forgetDevice = false;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return AlertDialog(
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.all(Radius.circular(24)),
+              ),
+              icon: const Icon(
+                Icons.logout_rounded,
+                color: AppTheme.primaryCoral,
+                size: 30,
+              ),
+              title: const Text('Sign out of PetReady?'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Your pets, records, and safety plans stay saved locally on this device.',
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                  if (widget.onSignOutAndForgetDevice != null) ...[
+                    const SizedBox(height: 12),
+                    InkWell(
+                      borderRadius: const BorderRadius.all(Radius.circular(10)),
+                      onTap: () => setDialogState(
+                        () => forgetDevice = !forgetDevice,
+                      ),
+                      child: Row(
+                        children: [
+                          Checkbox(
+                            key: const Key('forget_device_checkbox'),
+                            value: forgetDevice,
+                            visualDensity: VisualDensity.compact,
+                            onChanged: (value) => setDialogState(
+                              () => forgetDevice = value ?? false,
+                            ),
+                          ),
+                          const Expanded(
+                            child: Text(
+                              'Forget my saved email on this device',
+                              style: TextStyle(fontSize: 13),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  key: const Key('cancel_logout_button'),
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: const Text('Cancel'),
+                ),
+                FilledButton(
+                  key: const Key('confirm_logout_button'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                  ),
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
+                  child: const Text('Sign out'),
+                ),
+              ],
+            );
+          },
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    if (forgetDevice && widget.onSignOutAndForgetDevice != null) {
+      widget.onSignOutAndForgetDevice!();
+    } else {
+      widget.onSignOut();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = <Widget>[
@@ -1301,7 +1389,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: SafeArea(
         child: _isLoading
             ? const Center(child: CircularProgressIndicator())
-            : IndexedStack(index: _selectedTab, children: pages),
+            : AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                child: KeyedSubtree(
+                  key: ValueKey<int>(_selectedTab),
+                  child: pages[_selectedTab],
+                ),
+              ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _selectedTab,
@@ -1389,7 +1485,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             IconButton(
               key: const Key('dashboard_sign_out_button'),
               tooltip: 'Sign out',
-              onPressed: widget.onSignOut,
+              onPressed: _confirmSignOut,
               icon: const Icon(Icons.logout_rounded),
             ),
           ],

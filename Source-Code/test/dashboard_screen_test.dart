@@ -117,7 +117,9 @@ void main() {
           scrollable: find.byType(Scrollable).first,
         );
         await tester.tap(find.byKey(const Key('dashboard_sign_out_button')));
-        await tester.pump();
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('confirm_logout_button')));
+        await tester.pumpAndSettle();
         expect(signedOut, isTrue);
       },
     );

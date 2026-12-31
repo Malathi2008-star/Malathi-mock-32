@@ -534,9 +534,21 @@ class AuthService {
     return AuthResult.ok(updated);
   }
 
-  Future<void> logout() async {
+  Future<void> logout({bool clearRememberedEmail = false}) async {
     final prefs = await _prefs();
+    final activeEmail = prefs.getString(_activeEmailKey);
     await prefs.remove(_activeEmailKey);
+
+    if (activeEmail != null && activeEmail.isNotEmpty) {
+      final challenges = _readResetChallenges(prefs);
+      if (challenges.remove(_normalizeEmail(activeEmail)) != null) {
+        await _saveResetChallenges(prefs, challenges);
+      }
+    }
+
+    if (clearRememberedEmail) {
+      await prefs.remove(_rememberedEmailKey);
+    }
   }
 
   List<UserAccount> _readUsers(SharedPreferences prefs) {

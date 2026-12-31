@@ -29,6 +29,7 @@ class _PetReadyAppState extends State<PetReadyApp> {
   final ThemeMode _themeMode = ThemeMode.system;
   final GlobalKey<ScaffoldMessengerState> _messengerKey =
       GlobalKey<ScaffoldMessengerState>();
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
   late final AuthService _authService;
 
   _AuthView _authView = _AuthView.login;
@@ -176,64 +177,112 @@ class _PetReadyAppState extends State<PetReadyApp> {
     });
   }
 
-  Future<void> _handleSignOut() async {
-    await _authService.logout();
+  Future<void> _handleSignOut({bool clearRememberedEmail = false}) async {
+    await _authService.logout(clearRememberedEmail: clearRememberedEmail);
     if (!mounted) {
       return;
     }
+    _navigatorKey.currentState?.popUntil((route) => route.isFirst);
     setState(() {
       _currentUser = null;
+      if (clearRememberedEmail) {
+        _rememberedEmail = null;
+      }
       _authView = _AuthView.login;
     });
+    _messengerKey.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            clearRememberedEmail
+                ? 'Signed out securely and cleared saved email.'
+                : 'Signed out securely.',
+          ),
+        ),
+      );
   }
 
   @override
   Widget build(BuildContext context) {
-    final Widget home;
+    final Widget activeScreen;
     if (_currentUser != null) {
-      home = DashboardScreen(
-        user: _currentUser!,
-        petService: widget.petService,
-        authService: _authService,
-        onProfileUpdated: _handleProfileUpdated,
-        onSignOut: _handleSignOut,
+      activeScreen = KeyedSubtree(
+        key: ValueKey<String>('dashboard_${_currentUser!.email}'),
+        child: DashboardScreen(
+          user: _currentUser!,
+          petService: widget.petService,
+          authService: _authService,
+          onProfileUpdated: _handleProfileUpdated,
+          onSignOut: () => _handleSignOut(),
+          onSignOutAndForgetDevice: () =>
+              _handleSignOut(clearRememberedEmail: true),
+        ),
       );
     } else if (_authView == _AuthView.register) {
-      home = RegisterScreen(
-        onRegister: _registerUser,
-        onRegisterSuccess: _handleRegisterSuccess,
-        onBackToLogin: () => setState(() => _authView = _AuthView.login),
+      activeScreen = KeyedSubtree(
+        key: const ValueKey<String>('auth_register'),
+        child: RegisterScreen(
+          onRegister: _registerUser,
+          onRegisterSuccess: _handleRegisterSuccess,
+          onBackToLogin: () => setState(() => _authView = _AuthView.login),
+        ),
       );
     } else if (_authView == _AuthView.forgotPassword) {
-      home = ForgotPasswordScreen(
-        initialEmail: _rememberedEmail,
-        onRequestCode: _initiatePasswordReset,
-        onVerifyCode: _verifyResetCode,
-        onResetPassword: _resetPasswordWithCode,
-        onBackToLogin: () => setState(() => _authView = _AuthView.login),
-        onResetComplete: _handleResetComplete,
+      activeScreen = KeyedSubtree(
+        key: const ValueKey<String>('auth_forgot_password'),
+        child: ForgotPasswordScreen(
+          initialEmail: _rememberedEmail,
+          onRequestCode: _initiatePasswordReset,
+          onVerifyCode: _verifyResetCode,
+          onResetPassword: _resetPasswordWithCode,
+          onBackToLogin: () => setState(() => _authView = _AuthView.login),
+          onResetComplete: _handleResetComplete,
+        ),
       );
     } else {
-      home = LoginScreen(
-        initialEmail: _rememberedEmail,
-        onAuthenticate: _authenticateUser,
-        onResetPassword: _resetPassword,
-        onLoginSuccess: _handleLoginSuccess,
-        onNavigateToRegister: () =>
-            setState(() => _authView = _AuthView.register),
-        onNavigateToForgotPassword: () =>
-            setState(() => _authView = _AuthView.forgotPassword),
+      activeScreen = KeyedSubtree(
+        key: const ValueKey<String>('auth_login'),
+        child: LoginScreen(
+          initialEmail: _rememberedEmail,
+          onAuthenticate: _authenticateUser,
+          onResetPassword: _resetPassword,
+          onLoginSuccess: _handleLoginSuccess,
+          onNavigateToRegister: () =>
+              setState(() => _authView = _AuthView.register),
+          onNavigateToForgotPassword: () =>
+              setState(() => _authView = _AuthView.forgotPassword),
+        ),
       );
     }
 
     return MaterialApp(
       title: 'PetReady',
+      navigatorKey: _navigatorKey,
       scaffoldMessengerKey: _messengerKey,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: _themeMode,
-      home: home,
+      home: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 280),
+        switchInCurve: Curves.easeOutCubic,
+        switchOutCurve: Curves.easeInCubic,
+        transitionBuilder: (child, animation) {
+          final offsetAnimation = Tween<Offset>(
+            begin: const Offset(0.03, 0),
+            end: Offset.zero,
+          ).animate(animation);
+          return FadeTransition(
+            opacity: animation,
+            child: SlideTransition(
+              position: offsetAnimation,
+              child: child,
+            ),
+          );
+        },
+        child: activeScreen,
+      ),
     );
   }
 }

@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [bb08d4f] - 2026-12-31 13:11:49 IST
+
+- **Progression**: `0df056f` --> `2976b39` --> `bb08d4f`
+- **Old Commit Hash**: `0df056f` (changelog commit: `2976b39`)
+- **New Commit Hash**: `bb08d4f`
+- **Timestamp (IST)**: `2026-12-31 13:11:49 IST`
+- **Commit Message**: `feat(profile): add user profile editing with email migration`
+
+### Progression Summary
+Added `UserAccount.copyWith`, `AuthService.updateProfile` (with validation and duplicate email/mobile checks), and `PetService.migrateUserEmail` to preserve pet records and read safety alerts when changing email.
+Built `ProfileScreen` (`Source-Code/lib/screens/profile_screen.dart`) with a live initials avatar, member-since and pet count badges, validation, inline error banner, and save loading state.
+Wired the Edit Profile action into `DashboardScreen` and `PetReadyApp` so updated user details immediately refresh the greeting and active session.
+Added unit and widget tests in `Source-Code/test/profile_editing_test.dart` covering profile updates, collision errors, email migration, and UI validation.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [0df056f] - 2026-12-31 13:09:25 IST
 
 - **Progression**: `0e91490` --> `4850fcc` --> `0df056f`

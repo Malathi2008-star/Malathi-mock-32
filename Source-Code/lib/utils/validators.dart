@@ -7,6 +7,7 @@ abstract final class Validators {
   static final RegExp _phoneFormatting = RegExp(r'[\s\-()]');
   static final RegExp _hasLetter = RegExp(r'[A-Za-z]');
   static final RegExp _hasDigit = RegExp(r'\d');
+  static final RegExp _resetCodePattern = RegExp(r'^\d{6}$');
 
   static String? validateFullName(String? value) {
     final trimmed = value?.trim() ?? '';
@@ -69,6 +70,17 @@ abstract final class Validators {
     }
     if (confirm != password) {
       return 'Passwords do not match.';
+    }
+    return null;
+  }
+
+  static String? validateResetCode(String? value) {
+    final trimmed = value?.trim() ?? '';
+    if (trimmed.isEmpty) {
+      return 'Please enter the 6-digit verification code.';
+    }
+    if (!_resetCodePattern.hasMatch(trimmed)) {
+      return 'Verification code must be exactly 6 digits.';
     }
     return null;
   }

@@ -28,6 +28,35 @@ class AuthResult {
   final String? errorMessage;
 }
 
+class ResetCodeResult {
+  const ResetCodeResult._({
+    required this.success,
+    this.demoCode,
+    this.expiresAt,
+    this.errorMessage,
+  });
+
+  factory ResetCodeResult.ok({
+    required String demoCode,
+    required DateTime expiresAt,
+  }) =>
+      ResetCodeResult._(
+        success: true,
+        demoCode: demoCode,
+        expiresAt: expiresAt,
+      );
+
+  factory ResetCodeResult.failure(String message) => ResetCodeResult._(
+        success: false,
+        errorMessage: message,
+      );
+
+  final bool success;
+  final String? demoCode;
+  final DateTime? expiresAt;
+  final String? errorMessage;
+}
+
 /// Offline-first local authentication service backed by [SharedPreferences].
 ///
 /// Stores registered accounts with random per-user salts and stretched digests.
@@ -37,6 +66,9 @@ class AuthService {
   static const String _usersKey = 'petready_users_v1';
   static const String _activeEmailKey = 'petready_active_email_v1';
   static const String _rememberedEmailKey = 'petready_remembered_email_v1';
+  static const String _resetChallengesKey = 'petready_reset_challenges_v1';
+  static const Duration _resetCodeTtl = Duration(minutes: 10);
+  static const int _maxResetAttempts = 5;
   static final RegExp _phoneFormatting = RegExp(r'[\s\-()]');
 
   Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
@@ -191,6 +223,239 @@ class AuthService {
     }
 
     return AuthResult.ok(user);
+  }
+
+  Future<ResetCodeResult> initiatePasswordReset(String email) async {
+    final emailError = Validators.validateEmail(email);
+    if (emailError != null) {
+      return ResetCodeResult.failure(emailError);
+    }
+
+    final normalizedEmail = _normalizeEmail(email);
+    final prefs = await _prefs();
+    final users = _readUsers(prefs);
+    if (_findByEmail(users, normalizedEmail) == null) {
+      return ResetCodeResult.failure(
+        'No PetReady account is registered with $normalizedEmail.',
+      );
+    }
+
+    final code = _generateResetCode();
+    final salt = _generateSalt();
+    final expiresAt = DateTime.now().toUtc().add(_resetCodeTtl);
+    final challenges = _readResetChallenges(prefs);
+    challenges[normalizedEmail] = <String, dynamic>{
+      'salt': salt,
+      'digest': _computeDigest(code, salt),
+      'expiresAtIso': expiresAt.toIso8601String(),
+      'attempts': 0,
+    };
+    await _saveResetChallenges(prefs, challenges);
+
+    return ResetCodeResult.ok(
+      demoCode: code,
+      expiresAt: expiresAt,
+    );
+  }
+
+  Future<AuthResult> verifyResetCode({
+    required String email,
+    required String code,
+  }) async {
+    final emailError = Validators.validateEmail(email);
+    if (emailError != null) {
+      return AuthResult.failure(emailError);
+    }
+
+    final codeError = Validators.validateResetCode(code);
+    if (codeError != null) {
+      return AuthResult.failure(codeError);
+    }
+
+    final normalizedEmail = _normalizeEmail(email);
+    final prefs = await _prefs();
+    final users = _readUsers(prefs);
+    final user = _findByEmail(users, normalizedEmail);
+    if (user == null) {
+      return AuthResult.failure(
+        'No PetReady account is registered with $normalizedEmail.',
+      );
+    }
+
+    final checkError = await _checkChallenge(
+      prefs: prefs,
+      normalizedEmail: normalizedEmail,
+      code: code.trim(),
+    );
+    if (checkError != null) {
+      return AuthResult.failure(checkError);
+    }
+
+    return AuthResult.ok(user);
+  }
+
+  Future<AuthResult> resetPasswordWithCode({
+    required String email,
+    required String code,
+    required String newPassword,
+    required String confirmPassword,
+  }) async {
+    final emailError = Validators.validateEmail(email);
+    if (emailError != null) {
+      return AuthResult.failure(emailError);
+    }
+
+    final codeError = Validators.validateResetCode(code);
+    if (codeError != null) {
+      return AuthResult.failure(codeError);
+    }
+
+    final passwordError = Validators.validatePassword(newPassword);
+    if (passwordError != null) {
+      return AuthResult.failure(passwordError);
+    }
+
+    final confirmError = Validators.validateConfirmPassword(
+      confirmPassword,
+      newPassword,
+    );
+    if (confirmError != null) {
+      return AuthResult.failure(confirmError);
+    }
+
+    final normalizedEmail = _normalizeEmail(email);
+    final prefs = await _prefs();
+    final users = _readUsers(prefs);
+    final index = users.indexWhere(
+      (user) => _normalizeEmail(user.email) == normalizedEmail,
+    );
+    if (index == -1) {
+      return AuthResult.failure(
+        'No PetReady account is registered with $normalizedEmail.',
+      );
+    }
+
+    final checkError = await _checkChallenge(
+      prefs: prefs,
+      normalizedEmail: normalizedEmail,
+      code: code.trim(),
+    );
+    if (checkError != null) {
+      return AuthResult.failure(checkError);
+    }
+
+    final existingUser = users[index];
+    final currentDigestCheck = _computeDigest(
+      newPassword,
+      existingUser.passwordSalt,
+    );
+    if (_constantTimeEquals(existingUser.passwordDigest, currentDigestCheck)) {
+      return AuthResult.failure(
+        'Please choose a new password different from your current password.',
+      );
+    }
+
+    final newSalt = _generateSalt();
+    final updatedUser = UserAccount(
+      fullName: existingUser.fullName,
+      email: existingUser.email,
+      mobile: existingUser.mobile,
+      passwordSalt: newSalt,
+      passwordDigest: _computeDigest(newPassword, newSalt),
+      createdAtIso: existingUser.createdAtIso,
+    );
+
+    users[index] = updatedUser;
+    await _saveUsers(prefs, users);
+
+    // Consume the single-use reset challenge and revoke any previous session.
+    final challenges = _readResetChallenges(prefs);
+    challenges.remove(normalizedEmail);
+    await _saveResetChallenges(prefs, challenges);
+    await prefs.remove(_activeEmailKey);
+    await prefs.setString(_rememberedEmailKey, updatedUser.email);
+
+    return AuthResult.ok(updatedUser);
+  }
+
+  Future<String?> _checkChallenge({
+    required SharedPreferences prefs,
+    required String normalizedEmail,
+    required String code,
+  }) async {
+    final challenges = _readResetChallenges(prefs);
+    final entry = challenges[normalizedEmail];
+    if (entry == null) {
+      return 'No active reset request found. Please request a new code.';
+    }
+
+    final expiresAtRaw = entry['expiresAtIso'] as String? ?? '';
+    final expiresAt = DateTime.tryParse(expiresAtRaw);
+    if (expiresAt == null || DateTime.now().toUtc().isAfter(expiresAt)) {
+      challenges.remove(normalizedEmail);
+      await _saveResetChallenges(prefs, challenges);
+      return 'Your verification code has expired. Please request a new code.';
+    }
+
+    final attempts = entry['attempts'] as int? ?? 0;
+    if (attempts >= _maxResetAttempts) {
+      challenges.remove(normalizedEmail);
+      await _saveResetChallenges(prefs, challenges);
+      return 'Too many incorrect attempts. Please request a new code.';
+    }
+
+    final salt = entry['salt'] as String? ?? '';
+    final expectedDigest = entry['digest'] as String? ?? '';
+    final candidateDigest = _computeDigest(code, salt);
+    if (!_constantTimeEquals(expectedDigest, candidateDigest)) {
+      final updatedAttempts = attempts + 1;
+      if (updatedAttempts >= _maxResetAttempts) {
+        challenges.remove(normalizedEmail);
+        await _saveResetChallenges(prefs, challenges);
+        return 'Too many incorrect attempts. Please request a new code.';
+      }
+      entry['attempts'] = updatedAttempts;
+      challenges[normalizedEmail] = entry;
+      await _saveResetChallenges(prefs, challenges);
+      final remaining = _maxResetAttempts - updatedAttempts;
+      return 'Invalid verification code. $remaining attempt${remaining == 1 ? '' : 's'} remaining.';
+    }
+
+    return null;
+  }
+
+  Map<String, Map<String, dynamic>> _readResetChallenges(
+    SharedPreferences prefs,
+  ) {
+    final raw = prefs.getString(_resetChallengesKey);
+    if (raw == null || raw.isEmpty) {
+      return <String, Map<String, dynamic>>{};
+    }
+    try {
+      final decoded = jsonDecode(raw) as Map<String, dynamic>;
+      final result = <String, Map<String, dynamic>>{};
+      decoded.forEach((key, value) {
+        if (value is Map<String, dynamic>) {
+          result[key] = Map<String, dynamic>.from(value);
+        }
+      });
+      return result;
+    } catch (_) {
+      return <String, Map<String, dynamic>>{};
+    }
+  }
+
+  Future<void> _saveResetChallenges(
+    SharedPreferences prefs,
+    Map<String, Map<String, dynamic>> challenges,
+  ) async {
+    await prefs.setString(_resetChallengesKey, jsonEncode(challenges));
+  }
+
+  String _generateResetCode() {
+    final random = Random.secure();
+    final value = random.nextInt(1000000);
+    return value.toString().padLeft(6, '0');
   }
 
   Future<void> logout() async {

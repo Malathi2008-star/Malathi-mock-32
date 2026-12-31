@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'models/user_account.dart';
+import 'screens/forgot_password_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
 import 'services/auth_service.dart';
@@ -19,11 +20,15 @@ class PetReadyApp extends StatefulWidget {
   State<PetReadyApp> createState() => _PetReadyAppState();
 }
 
+enum _AuthView { login, register, forgotPassword }
+
 class _PetReadyAppState extends State<PetReadyApp> {
   final ThemeMode _themeMode = ThemeMode.system;
+  final GlobalKey<ScaffoldMessengerState> _messengerKey =
+      GlobalKey<ScaffoldMessengerState>();
   late final AuthService _authService;
 
-  bool _showRegister = false;
+  _AuthView _authView = _AuthView.login;
   UserAccount? _currentUser;
   String? _rememberedEmail;
 
@@ -67,7 +72,7 @@ class _PetReadyAppState extends State<PetReadyApp> {
       setState(() {
         _currentUser = result.user;
         _rememberedEmail = rememberMe ? result.user?.email : null;
-        _showRegister = false;
+        _authView = _AuthView.login;
       });
     }
     return null;
@@ -95,10 +100,54 @@ class _PetReadyAppState extends State<PetReadyApp> {
       setState(() {
         _currentUser = result.user;
         _rememberedEmail = result.user?.email;
-        _showRegister = false;
+        _authView = _AuthView.login;
       });
     }
     return null;
+  }
+
+  Future<ResetCodeResult> _initiatePasswordReset(String email) {
+    return _authService.initiatePasswordReset(email);
+  }
+
+  Future<String?> _verifyResetCode(String email, String code) async {
+    final result = await _authService.verifyResetCode(
+      email: email,
+      code: code,
+    );
+    return result.success ? null : result.errorMessage;
+  }
+
+  Future<String?> _resetPasswordWithCode(
+    String email,
+    String code,
+    String newPassword,
+    String confirmPassword,
+  ) async {
+    final result = await _authService.resetPasswordWithCode(
+      email: email,
+      code: code,
+      newPassword: newPassword,
+      confirmPassword: confirmPassword,
+    );
+    return result.success ? null : result.errorMessage;
+  }
+
+  void _handleResetComplete(String email) {
+    setState(() {
+      _currentUser = null;
+      _rememberedEmail = email.trim().toLowerCase();
+      _authView = _AuthView.login;
+    });
+    _messengerKey.currentState
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Password updated successfully. Please sign in with your new password.',
+          ),
+        ),
+      );
   }
 
   Future<String?> _resetPassword(String email) async {
@@ -124,7 +173,7 @@ class _PetReadyAppState extends State<PetReadyApp> {
     }
     setState(() {
       _currentUser = null;
-      _showRegister = false;
+      _authView = _AuthView.login;
     });
   }
 
@@ -136,11 +185,20 @@ class _PetReadyAppState extends State<PetReadyApp> {
         user: _currentUser!,
         onSignOut: _handleSignOut,
       );
-    } else if (_showRegister) {
+    } else if (_authView == _AuthView.register) {
       home = RegisterScreen(
         onRegister: _registerUser,
         onRegisterSuccess: _handleRegisterSuccess,
-        onBackToLogin: () => setState(() => _showRegister = false),
+        onBackToLogin: () => setState(() => _authView = _AuthView.login),
+      );
+    } else if (_authView == _AuthView.forgotPassword) {
+      home = ForgotPasswordScreen(
+        initialEmail: _rememberedEmail,
+        onRequestCode: _initiatePasswordReset,
+        onVerifyCode: _verifyResetCode,
+        onResetPassword: _resetPasswordWithCode,
+        onBackToLogin: () => setState(() => _authView = _AuthView.login),
+        onResetComplete: _handleResetComplete,
       );
     } else {
       home = LoginScreen(
@@ -148,12 +206,16 @@ class _PetReadyAppState extends State<PetReadyApp> {
         onAuthenticate: _authenticateUser,
         onResetPassword: _resetPassword,
         onLoginSuccess: _handleLoginSuccess,
-        onNavigateToRegister: () => setState(() => _showRegister = true),
+        onNavigateToRegister: () =>
+            setState(() => _authView = _AuthView.register),
+        onNavigateToForgotPassword: () =>
+            setState(() => _authView = _AuthView.forgotPassword),
       );
     }
 
     return MaterialApp(
       title: 'PetReady',
+      scaffoldMessengerKey: _messengerKey,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,

@@ -12,6 +12,7 @@ class LoginScreen extends StatefulWidget {
     super.key,
     required this.onLoginSuccess,
     this.onNavigateToRegister,
+    this.onNavigateToForgotPassword,
     this.onAuthenticate,
     this.onResetPassword,
     this.initialEmail,
@@ -19,6 +20,7 @@ class LoginScreen extends StatefulWidget {
 
   final void Function(String email, bool rememberMe) onLoginSuccess;
   final VoidCallback? onNavigateToRegister;
+  final VoidCallback? onNavigateToForgotPassword;
   final Future<String?> Function(String email, String password, bool rememberMe)?
       onAuthenticate;
   final Future<String?> Function(String email)? onResetPassword;
@@ -111,6 +113,11 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _showForgotPasswordDialog() async {
+    if (widget.onNavigateToForgotPassword != null) {
+      widget.onNavigateToForgotPassword!();
+      return;
+    }
+
     final address = await showDialog<String>(
       context: context,
       builder: (_) => _ForgotPasswordDialog(

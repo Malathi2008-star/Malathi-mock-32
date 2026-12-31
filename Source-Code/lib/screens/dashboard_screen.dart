@@ -13,6 +13,7 @@ import '../services/auth_service.dart';
 import '../services/pet_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/global_search.dart';
+import '../utils/readiness_tracker.dart';
 import 'disaster_alerts_screen.dart';
 import 'earthquake_safety_screen.dart';
 import 'emergency_contacts_screen.dart';
@@ -26,6 +27,7 @@ import 'learning_modules_screen.dart';
 import 'medical_records_screen.dart';
 import 'pet_registration_screen.dart';
 import 'profile_screen.dart';
+import 'readiness_tracker_screen.dart';
 import 'vet_hospitals_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
@@ -287,6 +289,139 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return _allPrepItems
         .where((item) => _completedPrepIds.contains(item.id))
         .length;
+  }
+
+  ReadinessSnapshot _buildReadinessSnapshot() {
+    return ReadinessTracker.calculate(
+      pets: _pets,
+      completedPrepIds: _completedPrepIds,
+      customPrepItems: _customPrepItems,
+      evacuationPlan: _evacuationPlan,
+      customVets: _customVetHospitals,
+      preferredVetId: _preferredVetId,
+      customShelters: _customShelters,
+      preferredShelterId: _preferredShelterId,
+      customContacts: _customContacts,
+      primaryContactId: _primaryContactId,
+      medicalRecords: _medicalRecords,
+      acknowledgedAlertIds: _acknowledgedAlertIds,
+      completedLessonIds: _completedLessonIds,
+    );
+  }
+
+  Future<void> _openReadinessTracker() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => ReadinessTrackerScreen(
+          snapshot: _buildReadinessSnapshot(),
+          onOpenCategory: _handleReadinessCategoryTap,
+        ),
+      ),
+    );
+  }
+
+  void _handleReadinessCategoryTap(String categoryId) {
+    Navigator.of(context).pop();
+    switch (categoryId) {
+      case 'pets':
+        setState(() => _selectedTab = 1);
+      case 'checklist':
+        _openPrepChecklist();
+      case 'evac':
+        _openEvacuationPlanner();
+      case 'vet':
+        _openVetHospitals();
+      case 'shelter':
+        _openEmergencyShelters();
+      case 'contacts':
+        _openEmergencyContacts();
+      case 'medical':
+        _openMedicalRecords();
+      case 'alerts':
+        _openDisasterAlerts();
+      case 'learning':
+        _openLearningModules();
+    }
+  }
+
+  Widget _buildReadinessCard(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final snapshot = _buildReadinessSnapshot();
+
+    return Card(
+      key: const Key('readiness_tracker_card'),
+      color: AppTheme.secondaryTeal.withValues(alpha: 0.10),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: _openReadinessTracker,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: AppTheme.secondaryTeal.withValues(alpha: 0.16),
+                      borderRadius: const BorderRadius.all(Radius.circular(12)),
+                    ),
+                    child: const Icon(
+                      Icons.track_changes_rounded,
+                      color: AppTheme.secondaryTeal,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Emergency Preparation Progress',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        Text(
+                          '${snapshot.statusLabel} • ${snapshot.completedCategoriesCount}/${snapshot.categories.length} areas complete',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Text(
+                    '${snapshot.overallPercent}%',
+                    key: const Key('dashboard_readiness_percent'),
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                      color: AppTheme.secondaryTeal,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: const BorderRadius.all(Radius.circular(999)),
+                child: LinearProgressIndicator(
+                  value: snapshot.overallProgress,
+                  minHeight: 7,
+                  backgroundColor: Colors.white.withValues(alpha: 0.65),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    AppTheme.secondaryTeal,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   int get _completedModulesCount => PetSafetyLearningContent.modules
@@ -1244,6 +1379,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(height: 16),
         _buildHeroCard(context),
         const SizedBox(height: 14),
+        _buildReadinessCard(context),
+        const SizedBox(height: 12),
         _buildAlertsBanner(context),
         const SizedBox(height: 18),
         _SectionHeader(
@@ -1636,6 +1773,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
         ),
         const SizedBox(height: 16),
+        _buildReadinessCard(context),
+        const SizedBox(height: 12),
         Card(
           key: const Key('prep_readiness_card'),
           color: AppTheme.secondaryTeal.withValues(alpha: 0.12),

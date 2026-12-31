@@ -1,11 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:rainwater_calculator/app.dart';
 
 void main() {
   testWidgets('App launches to PetReady login page and opens registration',
       (tester) async {
+    SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const PetReadyApp());
+    await tester.pumpAndSettle();
 
     expect(find.text('PetReady'), findsOneWidget);
     expect(find.text('Welcome back'), findsOneWidget);

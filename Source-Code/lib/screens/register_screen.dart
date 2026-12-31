@@ -12,11 +12,19 @@ class RegisterScreen extends StatefulWidget {
     super.key,
     required this.onRegisterSuccess,
     required this.onBackToLogin,
+    this.onRegister,
   });
 
   final void Function(String fullName, String email, String mobile)
       onRegisterSuccess;
   final VoidCallback onBackToLogin;
+  final Future<String?> Function(
+    String fullName,
+    String email,
+    String mobile,
+    String password,
+    String confirmPassword,
+  )? onRegister;
 
   @override
   State<RegisterScreen> createState() => _RegisterScreenState();
@@ -40,6 +48,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _isSubmitting = false;
   bool _hasAttemptedSubmit = false;
   String _passwordDraft = '';
+  String? _authError;
 
   @override
   void dispose() {
@@ -57,24 +66,53 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
-    setState(() => _hasAttemptedSubmit = true);
+    setState(() {
+      _hasAttemptedSubmit = true;
+      _authError = null;
+    });
 
     if (!(_formKey.currentState?.validate() ?? false)) {
-      return;
-    }
-
-    setState(() => _isSubmitting = true);
-    await Future<void>.delayed(const Duration(milliseconds: 550));
-    if (!mounted) {
       return;
     }
 
     final fullName = _fullNameController.text.trim();
     final email = _emailController.text.trim();
     final mobile = _mobileController.text.trim();
+    final password = _passwordController.text;
+    final confirmPassword = _confirmPasswordController.text;
 
-    setState(() => _isSubmitting = false);
+    setState(() => _isSubmitting = true);
+    if (widget.onRegister != null) {
+      final error = await widget.onRegister!(
+        fullName,
+        email,
+        mobile,
+        password,
+        confirmPassword,
+      );
+      if (!mounted) {
+        return;
+      }
+      setState(() => _isSubmitting = false);
+      if (error != null) {
+        setState(() => _authError = error);
+        return;
+      }
+    } else {
+      await Future<void>.delayed(const Duration(milliseconds: 550));
+      if (!mounted) {
+        return;
+      }
+      setState(() => _isSubmitting = false);
+    }
+
     widget.onRegisterSuccess(fullName, email, mobile);
+  }
+
+  void _clearAuthError() {
+    if (_authError != null) {
+      setState(() => _authError = null);
+    }
   }
 
   @override
@@ -194,6 +232,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                           ],
                                           validator:
                                               Validators.validateFullName,
+                                          onChanged: (_) => _clearAuthError(),
                                           onFieldSubmitted: (_) {
                                             _emailFocusNode.requestFocus();
                                           },
@@ -223,6 +262,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                             AutofillHints.email,
                                           ],
                                           validator: Validators.validateEmail,
+                                          onChanged: (_) => _clearAuthError(),
                                           onFieldSubmitted: (_) {
                                             _mobileFocusNode.requestFocus();
                                           },
@@ -246,6 +286,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                           ],
                                           validator:
                                               Validators.validateMobileNumber,
+                                          onChanged: (_) => _clearAuthError(),
                                           onFieldSubmitted: (_) {
                                             _passwordFocusNode.requestFocus();
                                           },
@@ -274,9 +315,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                           validator:
                                               Validators.validatePassword,
                                           onChanged: (value) {
-                                            setState(
-                                              () => _passwordDraft = value,
-                                            );
+                                            setState(() {
+                                              _passwordDraft = value;
+                                              _authError = null;
+                                            });
                                           },
                                           onFieldSubmitted: (_) {
                                             _confirmPasswordFocusNode
@@ -336,6 +378,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                                 value,
                                                 _passwordController.text,
                                               ),
+                                          onChanged: (_) => _clearAuthError(),
                                           onFieldSubmitted: (_) {
                                             if (!_isSubmitting) {
                                               _submit();
@@ -370,6 +413,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                             ),
                                           ),
                                         ),
+                                        if (_authError != null) ...[
+                                          const SizedBox(height: 16),
+                                          _RegisterErrorBanner(
+                                            message: _authError!,
+                                          ),
+                                        ],
                                         const SizedBox(height: 22),
                                         FilledButton(
                                           key: const Key(
@@ -481,6 +530,53 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _RegisterErrorBanner extends StatelessWidget {
+  const _RegisterErrorBanner({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const Key('register_error_banner'),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: colors.errorContainer.withValues(alpha: 0.90),
+          borderRadius: const BorderRadius.all(Radius.circular(14)),
+          border: Border.all(
+            color: colors.error.withValues(alpha: 0.45),
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.error_outline_rounded,
+              color: colors.onErrorContainer,
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  color: colors.onErrorContainer,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

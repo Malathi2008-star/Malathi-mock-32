@@ -12,10 +12,17 @@ class LoginScreen extends StatefulWidget {
     super.key,
     required this.onLoginSuccess,
     this.onNavigateToRegister,
+    this.onAuthenticate,
+    this.onResetPassword,
+    this.initialEmail,
   });
 
   final void Function(String email, bool rememberMe) onLoginSuccess;
   final VoidCallback? onNavigateToRegister;
+  final Future<String?> Function(String email, String password, bool rememberMe)?
+      onAuthenticate;
+  final Future<String?> Function(String email)? onResetPassword;
+  final String? initialEmail;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -32,6 +39,28 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _isSubmitting = false;
   bool _hasAttemptedSubmit = false;
   String _passwordDraft = '';
+  String? _authError;
+
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialEmail?.trim();
+    if (initial != null && initial.isNotEmpty) {
+      _emailController.text = initial;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant LoginScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final updated = widget.initialEmail?.trim();
+    if (updated != null &&
+        updated.isNotEmpty &&
+        updated != oldWidget.initialEmail &&
+        _emailController.text.isEmpty) {
+      _emailController.text = updated;
+    }
+  }
 
   @override
   void dispose() {
@@ -43,20 +72,37 @@ class _LoginScreenState extends State<LoginScreen> {
 
   Future<void> _submit() async {
     FocusScope.of(context).unfocus();
-    setState(() => _hasAttemptedSubmit = true);
+    setState(() {
+      _hasAttemptedSubmit = true;
+      _authError = null;
+    });
 
     if (!(_formKey.currentState?.validate() ?? false)) {
       return;
     }
 
+    final email = _emailController.text.trim();
+    final password = _passwordController.text;
+
     setState(() => _isSubmitting = true);
-    await Future<void>.delayed(const Duration(milliseconds: 550));
-    if (!mounted) {
-      return;
+    if (widget.onAuthenticate != null) {
+      final error = await widget.onAuthenticate!(email, password, _rememberMe);
+      if (!mounted) {
+        return;
+      }
+      setState(() => _isSubmitting = false);
+      if (error != null) {
+        setState(() => _authError = error);
+        return;
+      }
+    } else {
+      await Future<void>.delayed(const Duration(milliseconds: 550));
+      if (!mounted) {
+        return;
+      }
+      setState(() => _isSubmitting = false);
     }
 
-    final email = _emailController.text.trim();
-    setState(() => _isSubmitting = false);
     widget.onLoginSuccess(email, _rememberMe);
   }
 
@@ -76,11 +122,27 @@ class _LoginScreenState extends State<LoginScreen> {
       return;
     }
 
+    if (widget.onResetPassword != null) {
+      final error = await widget.onResetPassword!(address);
+      if (!mounted) {
+        return;
+      }
+      if (error != null) {
+        setState(() => _authError = error);
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(content: Text(error)),
+          );
+        return;
+      }
+    }
+
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          content: Text('Password reset link sent to $address'),
+          content: Text('Password reset instructions sent to $address'),
         ),
       );
   }
@@ -202,6 +264,11 @@ class _LoginScreenState extends State<LoginScreen> {
                                             AutofillHints.email,
                                           ],
                                           validator: Validators.validateEmail,
+                                          onChanged: (_) {
+                                            if (_authError != null) {
+                                              setState(() => _authError = null);
+                                            }
+                                          },
                                           onFieldSubmitted: (_) {
                                             _passwordFocusNode.requestFocus();
                                           },
@@ -228,9 +295,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                           validator:
                                               Validators.validatePassword,
                                           onChanged: (value) {
-                                            setState(
-                                              () => _passwordDraft = value,
-                                            );
+                                            setState(() {
+                                              _passwordDraft = value;
+                                              _authError = null;
+                                            });
                                           },
                                           onFieldSubmitted: (_) {
                                             if (!_isSubmitting) {
@@ -323,6 +391,12 @@ class _LoginScreenState extends State<LoginScreen> {
                                             ),
                                           ],
                                         ),
+                                        if (_authError != null) ...[
+                                          const SizedBox(height: 12),
+                                          _AuthErrorBanner(
+                                            message: _authError!,
+                                          ),
+                                        ],
                                         const SizedBox(height: 16),
                                         FilledButton(
                                           key: const Key('sign_in_button'),
@@ -619,6 +693,53 @@ class _FeaturePill extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _AuthErrorBanner extends StatelessWidget {
+  const _AuthErrorBanner({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        key: const Key('login_error_banner'),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: colors.errorContainer.withValues(alpha: 0.90),
+          borderRadius: const BorderRadius.all(Radius.circular(14)),
+          border: Border.all(
+            color: colors.error.withValues(alpha: 0.45),
+          ),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              Icons.error_outline_rounded,
+              color: colors.onErrorContainer,
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                message,
+                style: TextStyle(
+                  color: colors.onErrorContainer,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [8e3e5e1] - 2026-12-31 14:57:55 IST
+
+- **Progression**: `cc20d7a` --> `1feff53` --> `8e3e5e1`
+- **Old Commit Hash**: `cc20d7a` (changelog commit: `1feff53`)
+- **New Commit Hash**: `8e3e5e1`
+- **Timestamp (IST)**: `2026-12-31 14:57:55 IST`
+- **Commit Message**: `feat(alerts): add disaster alerts and warnings screen with dashboard banner`
+
+### Progression Summary
+Added `DisasterAlertType`, `AlertLevel`, `DisasterAlert`, and clearly labeled offline sample alerts (`DisasterAlertDefaults`) in `Source-Code/lib/models/disaster_alert.dart`.
+Extended `PetService` with per-user alert acknowledgment persistence (`loadAcknowledgedAlertIds`, `toggleAlertAcknowledged`) and email migration support.
+Built `DisasterAlertsScreen` (`Source-Code/lib/screens/disaster_alerts_screen.dart`) with level, hazard-type, and unreviewed filters, immediate pet actions, review toggles, and direct links to matching safety guides.
+Added the Disaster Alerts & Warnings banner to the Home and Safety tabs in `DashboardScreen`, and added unit and widget tests in `Source-Code/test/disaster_alerts_test.dart`.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`, `2026-12-31__14-25-57.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [cc20d7a] - 2026-12-31 14:55:09 IST
 
 - **Progression**: `d177c0a` --> `a3c7769` --> `cc20d7a`

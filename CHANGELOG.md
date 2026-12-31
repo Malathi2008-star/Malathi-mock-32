@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [e9a009c] - 2026-12-31 15:38:21 IST
+
+- **Progression**: `2874a5d` --> `cd5e889` --> `e9a009c`
+- **Old Commit Hash**: `2874a5d` (changelog commit: `cd5e889`)
+- **New Commit Hash**: `e9a009c`
+- **Timestamp (IST)**: `2026-12-31 15:38:21 IST`
+- **Commit Message**: `feat(readiness): refine emergency preparation progress tracker with pillars`
+
+### Progression Summary
+Added `ReadinessTier`, `ReadinessPillar`, and `PreparationProgressSnapshot.compute` (`Source-Code/lib/models/preparation_progress.dart`) computing an overall 0-100% readiness score across 7 pillars (checklist, evacuation plan, pets/vaccinations, emergency network, medical records, alerts reviewed, and learning modules).
+Built `PreparationProgressScreen` (`Source-Code/lib/screens/preparation_progress_screen.dart`) with a hero readiness score card, tier badge, Recommended Next Steps, and interactive pillar progress cards.
+Wired the compact Preparation Progress Tracker card into the Home tab of `DashboardScreen` with direct navigation to each pillar's screen, replacing the earlier `readiness_tracker*` files cleanly.
+Added unit and widget tests in `Source-Code/test/preparation_progress_test.dart` covering empty and near-complete readiness calculations and pillar tap navigation.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`, `2026-12-31__14-25-57.log`, `2026-12-31__15-01-49.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [2874a5d] - 2026-12-31 15:24:30 IST
 
 - **Progression**: `40f7eac` --> `2e95bea` --> `2874a5d`

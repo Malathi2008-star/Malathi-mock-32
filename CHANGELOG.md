@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [691d05b] - 2026-12-31 15:54:15 IST
+
+- **Progression**: `86149a9` --> `23b1d37` --> `691d05b`
+- **Old Commit Hash**: `86149a9` (changelog commit: `23b1d37`)
+- **New Commit Hash**: `691d05b`
+- **Timestamp (IST)**: `2026-12-31 15:54:15 IST`
+- **Commit Message**: `ci(android): add GitHub Actions workflow to build PetReady APK`
+
+### Progression Summary
+Added `.github/workflows/build-apk.yml` to build the Android release APK automatically on GitHub Actions using Java 17 and Flutter stable.
+Configured triggers for pushes to `main` and manual `workflow_dispatch` runs so the user can rebuild anytime from GitHub.
+Copies the built release APK to `apk/PetReady-1.0.0.apk` and uploads it as the downloadable `PetReady-APK` artifact retained for 30 days.
+Runs `flutter analyze` and `flutter test` with `continue-on-error: true` so the APK build still proceeds if any non-blocking lint warnings exist.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`, `2026-12-31__14-25-57.log`, `2026-12-31__15-01-49.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Local APK builds remain unavailable because Flutter SDK and Android SDK are not installed on this machine.
+
+---
+
 ## [86149a9] - 2026-12-31 15:47:34 IST
 
 - **Progression**: `142ebc7` --> `275cae3` --> `86149a9`

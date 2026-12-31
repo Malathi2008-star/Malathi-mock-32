@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/pet_content.dart';
 import '../models/user_account.dart';
+import '../services/auth_service.dart';
 import '../services/pet_service.dart';
 import '../theme/app_theme.dart';
 import 'pet_registration_screen.dart';
+import 'profile_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -12,11 +14,15 @@ class DashboardScreen extends StatefulWidget {
     required this.user,
     required this.onSignOut,
     this.petService,
+    this.authService,
+    this.onProfileUpdated,
   });
 
   final UserAccount user;
   final VoidCallback onSignOut;
   final PetService? petService;
+  final AuthService? authService;
+  final ValueChanged<UserAccount>? onProfileUpdated;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -24,6 +30,8 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   late final PetService _petService;
+  late final AuthService _authService;
+  late UserAccount _user;
   int _selectedTab = 0;
   AlertSeverity? _safetyFilter;
 
@@ -32,11 +40,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   bool _isLoading = true;
 
   String get _displayName {
-    final trimmed = widget.user.fullName.trim();
+    final trimmed = _user.fullName.trim();
     if (trimmed.isNotEmpty) {
       return trimmed;
     }
-    final prefix = widget.user.email.split('@').first;
+    final prefix = _user.email.split('@').first;
     return prefix.isNotEmpty ? prefix : 'Pet Parent';
   }
 
@@ -69,12 +77,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void initState() {
     super.initState();
     _petService = widget.petService ?? PetService();
+    _authService = widget.authService ?? AuthService();
+    _user = widget.user;
     _loadDashboardData();
   }
 
+  @override
+  void didUpdateWidget(covariant DashboardScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.user != oldWidget.user) {
+      _user = widget.user;
+    }
+  }
+
   Future<void> _loadDashboardData() async {
-    final pets = await _petService.loadPets(widget.user.email);
-    final readIds = await _petService.loadReadUpdateIds(widget.user.email);
+    final pets = await _petService.loadPets(_user.email);
+    final readIds = await _petService.loadReadUpdateIds(_user.email);
     if (!mounted) {
       return;
     }
@@ -83,6 +101,49 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _readUpdateIds = readIds;
       _isLoading = false;
     });
+  }
+
+  Future<void> _openEditProfile() async {
+    final previousEmail = _user.email;
+    final updatedUser = await Navigator.of(context).push<UserAccount>(
+      MaterialPageRoute(
+        builder: (_) => ProfileScreen(
+          user: _user,
+          petCount: _pets.length,
+          onSaveProfile: ({
+            required String fullName,
+            required String email,
+            required String mobile,
+          }) {
+            return _authService.updateProfile(
+              currentEmail: _user.email,
+              fullName: fullName,
+              email: email,
+              mobile: mobile,
+            );
+          },
+        ),
+      ),
+    );
+    if (updatedUser == null || !mounted) {
+      return;
+    }
+
+    await _petService.migrateUserEmail(
+      oldEmail: previousEmail,
+      newEmail: updatedUser.email,
+    );
+    if (!mounted) {
+      return;
+    }
+
+    setState(() => _user = updatedUser);
+    widget.onProfileUpdated?.call(updatedUser);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('Profile updated successfully.')),
+      );
   }
 
   Future<void> _openAddPetSheet() async {
@@ -96,7 +157,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
 
     final updated = await _petService.addPet(
-      email: widget.user.email,
+      email: _user.email,
       pet: created,
     );
     if (!mounted) {
@@ -121,7 +182,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }
 
     final updated = await _petService.updatePet(
-      email: widget.user.email,
+      email: _user.email,
       pet: updatedProfile,
     );
     if (!mounted) {
@@ -137,7 +198,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Future<void> _removePet(PetProfile pet) async {
     final updated = await _petService.removePet(
-      email: widget.user.email,
+      email: _user.email,
       petId: pet.id,
     );
     if (!mounted) {
@@ -163,7 +224,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _openSafetyUpdate(SafetyUpdate update) async {
     if (!_readUpdateIds.contains(update.id)) {
       final updatedRead = await _petService.markUpdateRead(
-        email: widget.user.email,
+        email: _user.email,
         updateId: update.id,
       );
       if (mounted) {
@@ -267,6 +328,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   ),
                 ],
               ),
+            ),
+            IconButton(
+              key: const Key('edit_profile_button'),
+              tooltip: 'Edit profile',
+              onPressed: _openEditProfile,
+              icon: const Icon(Icons.manage_accounts_outlined),
             ),
             IconButton(
               key: const Key('dashboard_sign_out_button'),
@@ -376,7 +443,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            widget.user.email,
+            _user.email,
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.88),
               fontSize: 13,

@@ -458,6 +458,82 @@ class AuthService {
     return value.toString().padLeft(6, '0');
   }
 
+  Future<AuthResult> updateProfile({
+    required String currentEmail,
+    required String fullName,
+    required String email,
+    required String mobile,
+  }) async {
+    final nameError = Validators.validateFullName(fullName);
+    if (nameError != null) {
+      return AuthResult.failure(nameError);
+    }
+
+    final emailError = Validators.validateEmail(email);
+    if (emailError != null) {
+      return AuthResult.failure(emailError);
+    }
+
+    final mobileError = Validators.validateMobileNumber(mobile);
+    if (mobileError != null) {
+      return AuthResult.failure(mobileError);
+    }
+
+    final currentNormalized = _normalizeEmail(currentEmail);
+    final newNormalizedEmail = _normalizeEmail(email);
+    final newNormalizedMobile = _normalizeMobile(mobile);
+
+    final prefs = await _prefs();
+    final users = _readUsers(prefs);
+    final index = users.indexWhere(
+      (user) => _normalizeEmail(user.email) == currentNormalized,
+    );
+    if (index == -1) {
+      return AuthResult.failure(
+        'Could not locate your account. Please sign in again.',
+      );
+    }
+
+    final emailTaken = users.asMap().entries.any(
+          (entry) =>
+              entry.key != index &&
+              _normalizeEmail(entry.value.email) == newNormalizedEmail,
+        );
+    if (emailTaken) {
+      return AuthResult.failure(
+        'That email address is already linked to another account.',
+      );
+    }
+
+    final mobileTaken = users.asMap().entries.any(
+          (entry) =>
+              entry.key != index &&
+              _normalizeMobile(entry.value.mobile) == newNormalizedMobile,
+        );
+    if (mobileTaken) {
+      return AuthResult.failure(
+        'That mobile number is already registered to another account.',
+      );
+    }
+
+    final updated = users[index].copyWith(
+      fullName: fullName.trim(),
+      email: newNormalizedEmail,
+      mobile: mobile.trim(),
+    );
+    users[index] = updated;
+    await _saveUsers(prefs, users);
+
+    if (prefs.getString(_activeEmailKey) == currentNormalized) {
+      await prefs.setString(_activeEmailKey, newNormalizedEmail);
+    }
+    if (prefs.getString(_rememberedEmailKey) == currentNormalized) {
+      await prefs.setString(_rememberedEmailKey, newNormalizedEmail);
+    }
+
+    return AuthResult.ok(updated);
+  }
+
   Future<void> logout() async {
     final prefs = await _prefs();
     await prefs.remove(_activeEmailKey);

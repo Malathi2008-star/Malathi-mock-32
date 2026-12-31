@@ -169,6 +169,13 @@ class _PetReadyAppState extends State<PetReadyApp> {
     // Session state is already updated inside _registerUser.
   }
 
+  void _handleProfileUpdated(UserAccount updatedUser) {
+    setState(() {
+      _currentUser = updatedUser;
+      _rememberedEmail = updatedUser.email;
+    });
+  }
+
   Future<void> _handleSignOut() async {
     await _authService.logout();
     if (!mounted) {
@@ -187,6 +194,8 @@ class _PetReadyAppState extends State<PetReadyApp> {
       home = DashboardScreen(
         user: _currentUser!,
         petService: widget.petService,
+        authService: _authService,
+        onProfileUpdated: _handleProfileUpdated,
         onSignOut: _handleSignOut,
       );
     } else if (_authView == _AuthView.register) {

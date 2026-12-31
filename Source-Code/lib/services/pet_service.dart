@@ -98,6 +98,43 @@ class PetService {
     return current;
   }
 
+  Future<void> migrateUserEmail({
+    required String oldEmail,
+    required String newEmail,
+  }) async {
+    final oldNorm = oldEmail.trim().toLowerCase();
+    final newNorm = newEmail.trim().toLowerCase();
+    if (oldNorm == newNorm) {
+      return;
+    }
+
+    final prefs = await _prefs();
+    final oldPetsKey = _userKey(_petsPrefix, oldNorm);
+    final newPetsKey = _userKey(_petsPrefix, newNorm);
+    final oldSeededKey = _userKey(_seededPrefix, oldNorm);
+    final newSeededKey = _userKey(_seededPrefix, newNorm);
+    final oldReadKey = _userKey(_readUpdatesPrefix, oldNorm);
+    final newReadKey = _userKey(_readUpdatesPrefix, newNorm);
+
+    final petsJson = prefs.getString(oldPetsKey);
+    if (petsJson != null) {
+      await prefs.setString(newPetsKey, petsJson);
+      await prefs.remove(oldPetsKey);
+    }
+
+    final seeded = prefs.getBool(oldSeededKey);
+    if (seeded != null) {
+      await prefs.setBool(newSeededKey, seeded);
+      await prefs.remove(oldSeededKey);
+    }
+
+    final readIds = prefs.getStringList(oldReadKey);
+    if (readIds != null) {
+      await prefs.setStringList(newReadKey, readIds);
+      await prefs.remove(oldReadKey);
+    }
+  }
+
   Future<void> _savePets(
     SharedPreferences prefs,
     String key,

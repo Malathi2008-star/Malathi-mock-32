@@ -15,6 +15,24 @@ class UserAccount {
   final String passwordDigest;
   final String createdAtIso;
 
+  UserAccount copyWith({
+    String? fullName,
+    String? email,
+    String? mobile,
+    String? passwordSalt,
+    String? passwordDigest,
+    String? createdAtIso,
+  }) {
+    return UserAccount(
+      fullName: fullName ?? this.fullName,
+      email: email ?? this.email,
+      mobile: mobile ?? this.mobile,
+      passwordSalt: passwordSalt ?? this.passwordSalt,
+      passwordDigest: passwordDigest ?? this.passwordDigest,
+      createdAtIso: createdAtIso ?? this.createdAtIso,
+    );
+  }
+
   Map<String, dynamic> toJson() {
     return {
       'fullName': fullName,

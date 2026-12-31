@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [e7fb3d7] - 2026-12-31 14:30:51 IST
+
+- **Progression**: `dcd24ed` --> `4fc7fc8` --> `e7fb3d7`
+- **Old Commit Hash**: `dcd24ed` (changelog commit: `4fc7fc8`)
+- **New Commit Hash**: `e7fb3d7`
+- **Timestamp (IST)**: `2026-12-31 14:30:51 IST`
+- **Commit Message**: `feat(safety): add earthquake safety guidance screen for pets`
+
+### Progression Summary
+Added `EarthquakeSafetyContent` (`Source-Code/lib/models/earthquake_safety_content.dart`) with Before, During, and After earthquake Do/Avoid guides, four home quake-proofing checks, and post-quake warning signs.
+Built `EarthquakeSafetyScreen` (`Source-Code/lib/screens/earthquake_safety_screen.dart`) with interactive phase chips, room-check cards, warning-sign alert box, and quick-action buttons to open the checklist and evacuation planner.
+Added an Earthquake Safety Guidance card to the Emergency tab in `DashboardScreen` wired to open `EarthquakeSafetyScreen`.
+Added unit and widget tests in `Source-Code/test/earthquake_safety_test.dart` covering content completeness, phase switching, and quick-action callbacks.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`, `2026-12-31__14-25-57.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [dcd24ed] - 2026-12-31 14:27:56 IST
 
 - **Progression**: `19e015a` --> `1596384` --> `dcd24ed`

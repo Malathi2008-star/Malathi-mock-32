@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [d177c0a] - 2026-12-31 14:52:06 IST
+
+- **Progression**: `1bb52ea` --> `b082c89` --> `d177c0a`
+- **Old Commit Hash**: `1bb52ea` (changelog commit: `b082c89`)
+- **New Commit Hash**: `d177c0a`
+- **Timestamp (IST)**: `2026-12-31 14:52:06 IST`
+- **Commit Message**: `feat(medical): add pet medical records management`
+
+### Progression Summary
+Added `MedicalRecordType` and `MedicalRecord` model (`Source-Code/lib/models/medical_record.dart`) supporting vaccinations, checkups, medications, surgeries, allergies, and lab results.
+Extended `PetService` with per-user medical record CRUD (`loadMedicalRecords`, `addMedicalRecord`, `updateMedicalRecord`, `removeMedicalRecord`) and email migration support.
+Built `MedicalRecordsScreen` (`Source-Code/lib/screens/medical_records_screen.dart`) with summary stats, search, pet/type filter chips, date-picker add/edit form, delete confirmation, and a shareable Medical Summary card.
+Integrated Medical Records into the Pets tab and pet detail sheet of `DashboardScreen`, and added unit and widget tests in `Source-Code/test/medical_records_test.dart`.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`, `2026-12-31__14-25-57.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [1bb52ea] - 2026-12-31 14:48:18 IST
 
 - **Progression**: `9d10b63` --> `b0068cc` --> `1bb52ea`

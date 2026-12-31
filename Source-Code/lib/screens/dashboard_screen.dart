@@ -28,12 +28,29 @@ class DashboardScreen extends StatefulWidget {
   State<DashboardScreen> createState() => _DashboardScreenState();
 }
 
+enum _PetSort {
+  recent('Recent'),
+  name('Name A-Z'),
+  weight('Weight'),
+  vaccinated('Vaccinated');
+
+  const _PetSort(this.label);
+
+  final String label;
+}
+
 class _DashboardScreenState extends State<DashboardScreen> {
   late final PetService _petService;
   late final AuthService _authService;
   late UserAccount _user;
+  final TextEditingController _petSearchController = TextEditingController();
+
   int _selectedTab = 0;
   AlertSeverity? _safetyFilter;
+  PetSpecies? _speciesFilter;
+  _PetSort _petSort = _PetSort.recent;
+  String _petSearchQuery = '';
+  String? _activePetId;
 
   List<PetProfile> _pets = const <PetProfile>[];
   Set<String> _readUpdateIds = const <String>{};
@@ -73,6 +90,70 @@ class _DashboardScreenState extends State<DashboardScreen> {
         .length;
   }
 
+  PetProfile? get _activePet {
+    if (_pets.isEmpty) {
+      return null;
+    }
+    for (final pet in _pets) {
+      if (pet.id == _activePetId) {
+        return pet;
+      }
+    }
+    return _pets.first;
+  }
+
+  int get _vaccinatedPetCount => _pets.where((pet) => pet.isVaccinated).length;
+
+  int get _duePetCount => _pets.length - _vaccinatedPetCount;
+
+  List<PetProfile> get _homePreviewPets {
+    final active = _activePet;
+    if (active == null) {
+      return const <PetProfile>[];
+    }
+    final ordered = <PetProfile>[
+      active,
+      ..._pets.where((pet) => pet.id != active.id),
+    ];
+    return ordered.take(2).toList();
+  }
+
+  List<PetProfile> get _filteredPets {
+    final query = _petSearchQuery.trim().toLowerCase();
+    final filtered = _pets.where((pet) {
+      if (_speciesFilter != null && pet.species != _speciesFilter) {
+        return false;
+      }
+      if (query.isEmpty) {
+        return true;
+      }
+      return pet.name.toLowerCase().contains(query) ||
+          pet.breed.toLowerCase().contains(query) ||
+          pet.species.label.toLowerCase().contains(query) ||
+          pet.color.toLowerCase().contains(query) ||
+          pet.microchipId.toLowerCase().contains(query);
+    }).toList();
+
+    switch (_petSort) {
+      case _PetSort.recent:
+        break;
+      case _PetSort.name:
+        filtered.sort(
+          (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+        );
+      case _PetSort.weight:
+        filtered.sort((a, b) => b.weightKg.compareTo(a.weightKg));
+      case _PetSort.vaccinated:
+        filtered.sort((a, b) {
+          if (a.isVaccinated == b.isVaccinated) {
+            return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+          }
+          return a.isVaccinated ? -1 : 1;
+        });
+    }
+    return filtered;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -80,6 +161,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _authService = widget.authService ?? AuthService();
     _user = widget.user;
     _loadDashboardData();
+  }
+
+  @override
+  void dispose() {
+    _petSearchController.dispose();
+    super.dispose();
   }
 
   @override
@@ -93,12 +180,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _loadDashboardData() async {
     final pets = await _petService.loadPets(_user.email);
     final readIds = await _petService.loadReadUpdateIds(_user.email);
+    final activePetId = await _petService.loadActivePetId(_user.email);
     if (!mounted) {
       return;
     }
     setState(() {
       _pets = pets;
       _readUpdateIds = readIds;
+      _activePetId = (activePetId != null &&
+              pets.any((pet) => pet.id == activePetId))
+          ? activePetId
+          : (pets.isNotEmpty ? pets.first.id : null);
       _isLoading = false;
     });
   }
@@ -160,10 +252,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
       email: _user.email,
       pet: created,
     );
+    if (_activePetId == null) {
+      await _petService.setActivePetId(
+        email: _user.email,
+        petId: created.id,
+      );
+    }
     if (!mounted) {
       return;
     }
-    setState(() => _pets = updated);
+    setState(() {
+      _pets = updated;
+      _activePetId ??= created.id;
+    });
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -196,20 +297,156 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
   }
 
-  Future<void> _removePet(PetProfile pet) async {
-    final updated = await _petService.removePet(
+  Future<void> _setActivePet(PetProfile pet) async {
+    if (_activePet?.id == pet.id) {
+      return;
+    }
+    await _petService.setActivePetId(email: _user.email, petId: pet.id);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _activePetId = pet.id);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text('${pet.name} set as active pet.')),
+      );
+  }
+
+  Future<void> _toggleVaccination(PetProfile pet) async {
+    final updated = await _petService.togglePetVaccination(
       email: _user.email,
       petId: pet.id,
     );
     if (!mounted) {
       return;
     }
+    final nextStatus = !pet.isVaccinated ? 'Vaccinated' : 'Due';
     setState(() => _pets = updated);
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text('${pet.name} removed from your pets.')),
+        SnackBar(content: Text('${pet.name} marked as $nextStatus.')),
       );
+  }
+
+  Future<void> _confirmAndRemovePet(PetProfile pet) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          shape: const RoundedRectangleBorder(
+            borderRadius: BorderRadius.all(Radius.circular(24)),
+          ),
+          icon: Icon(
+            Icons.delete_outline_rounded,
+            color: Theme.of(dialogContext).colorScheme.error,
+            size: 32,
+          ),
+          title: Text('Remove ${pet.name}?'),
+          content: Text(
+            'This will remove ${pet.name} (${pet.breed}) from your registered pets. You can undo right after.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              key: const Key('confirm_remove_pet_button'),
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 44),
+                backgroundColor: Theme.of(dialogContext).colorScheme.error,
+                foregroundColor: Theme.of(dialogContext).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Remove'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+    await _removePet(pet);
+  }
+
+  Future<void> _removePet(PetProfile pet) async {
+    final updated = await _petService.removePet(
+      email: _user.email,
+      petId: pet.id,
+    );
+    final nextActive = await _petService.loadActivePetId(_user.email);
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _pets = updated;
+      _activePetId = nextActive ?? (updated.isNotEmpty ? updated.first.id : null);
+    });
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text('${pet.name} removed from your pets.'),
+          action: SnackBarAction(
+            label: 'Undo',
+            onPressed: () async {
+              final restored = await _petService.addPet(
+                email: _user.email,
+                pet: pet,
+              );
+              if (!mounted) {
+                return;
+              }
+              setState(() {
+                _pets = restored;
+                _activePetId ??= pet.id;
+              });
+            },
+          ),
+        ),
+      );
+  }
+
+  Future<void> _openPetDetails(PetProfile pet) async {
+    final isActive = _activePet?.id == pet.id;
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => _PetDetailSheet(
+        pet: pet,
+        isActive: isActive,
+        onSetActive: () {
+          Navigator.of(sheetContext).pop();
+          _setActivePet(pet);
+        },
+        onToggleVaccination: () {
+          Navigator.of(sheetContext).pop();
+          _toggleVaccination(pet);
+        },
+        onEdit: () {
+          Navigator.of(sheetContext).pop();
+          _openEditPetScreen(pet);
+        },
+        onRemove: () {
+          Navigator.of(sheetContext).pop();
+          _confirmAndRemovePet(pet);
+        },
+      ),
+    );
+  }
+
+  void _clearPetFilters() {
+    _petSearchController.clear();
+    setState(() {
+      _petSearchQuery = '';
+      _speciesFilter = null;
+      _petSort = _PetSort.recent;
+    });
   }
 
   Future<void> _openEmergencyGuide(EmergencyGuide guide) async {
@@ -354,17 +591,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(height: 10),
         if (_pets.isEmpty)
           _EmptyPetsCard(onAddPet: _openAddPetSheet)
-        else
-          ..._pets.take(2).map(
-                (pet) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: _PetCard(
-                    pet: pet,
-                    onEdit: () => _openEditPetScreen(pet),
-                    onRemove: () => _removePet(pet),
-                  ),
+        else ...[
+          ..._homePreviewPets.map(
+            (pet) => Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: _PetCard(
+                pet: pet,
+                isActive: _activePet?.id == pet.id,
+                onTap: () => _openPetDetails(pet),
+                onSetActive: () => _setActivePet(pet),
+                onToggleVaccination: () => _toggleVaccination(pet),
+                onEdit: () => _openEditPetScreen(pet),
+                onRemove: () => _confirmAndRemovePet(pet),
+              ),
+            ),
+          ),
+          if (_pets.length > 2)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: () => setState(() => _selectedTab = 1),
+                icon: const Icon(Icons.pets_rounded, size: 16),
+                label: Text(
+                  'View ${_pets.length - 2} more pet${_pets.length - 2 == 1 ? '' : 's'}',
                 ),
               ),
+            ),
+        ],
         const SizedBox(height: 16),
         _SectionHeader(
           title: 'Emergency Guides',
@@ -476,6 +729,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildPetsTab(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final filteredPets = _filteredPets;
+    final hasActiveFilters =
+        _speciesFilter != null || _petSearchQuery.trim().isNotEmpty;
 
     return ListView(
       key: const Key('dashboard_pets_list'),
@@ -513,17 +769,122 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 18),
+        if (_pets.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          _PetSummaryStrip(
+            totalCount: _pets.length,
+            vaccinatedCount: _vaccinatedPetCount,
+            dueCount: _duePetCount,
+            activePetName: _activePet?.name ?? '',
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  key: const Key('pet_search_field'),
+                  controller: _petSearchController,
+                  onChanged: (value) =>
+                      setState(() => _petSearchQuery = value),
+                  decoration: InputDecoration(
+                    hintText: 'Search by name, breed, or chip ID',
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    suffixIcon: _petSearchQuery.isNotEmpty
+                        ? IconButton(
+                            tooltip: 'Clear search',
+                            onPressed: () {
+                              _petSearchController.clear();
+                              setState(() => _petSearchQuery = '');
+                            },
+                            icon: const Icon(Icons.close_rounded),
+                          )
+                        : null,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              PopupMenuButton<_PetSort>(
+                key: const Key('pet_sort_button'),
+                tooltip: 'Sort pets',
+                initialValue: _petSort,
+                onSelected: (sort) => setState(() => _petSort = sort),
+                icon: const Icon(Icons.sort_rounded),
+                itemBuilder: (context) => _PetSort.values
+                    .map(
+                      (sort) => PopupMenuItem<_PetSort>(
+                        value: sort,
+                        child: Row(
+                          children: [
+                            Icon(
+                              sort == _petSort
+                                  ? Icons.check_rounded
+                                  : Icons.circle_outlined,
+                              size: 16,
+                              color: sort == _petSort
+                                  ? AppTheme.secondaryTeal
+                                  : colors.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(sort.label),
+                          ],
+                        ),
+                      ),
+                    )
+                    .toList(),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                ChoiceChip(
+                  key: const Key('pet_species_filter_all'),
+                  label: Text('All (${_pets.length})'),
+                  selected: _speciesFilter == null,
+                  onSelected: (_) => setState(() => _speciesFilter = null),
+                ),
+                ...PetSpecies.values.map((species) {
+                  final count = _pets
+                      .where((pet) => pet.species == species)
+                      .length;
+                  return Padding(
+                    padding: const EdgeInsets.only(left: 8),
+                    child: ChoiceChip(
+                      key: Key('pet_species_filter_${species.name}'),
+                      label: Text(
+                        count > 0 ? '${species.label} ($count)' : species.label,
+                      ),
+                      selected: _speciesFilter == species,
+                      onSelected: (_) => setState(
+                        () => _speciesFilter =
+                            _speciesFilter == species ? null : species,
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
         if (_pets.isEmpty)
           _EmptyPetsCard(onAddPet: _openAddPetSheet)
+        else if (filteredPets.isEmpty && hasActiveFilters)
+          _NoMatchingPetsCard(onClearFilters: _clearPetFilters)
         else
-          ..._pets.map(
+          ...filteredPets.map(
             (pet) => Padding(
               padding: const EdgeInsets.only(bottom: 12),
               child: _PetCard(
                 pet: pet,
+                isActive: _activePet?.id == pet.id,
+                onTap: () => _openPetDetails(pet),
+                onSetActive: () => _setActivePet(pet),
+                onToggleVaccination: () => _toggleVaccination(pet),
                 onEdit: () => _openEditPetScreen(pet),
-                onRemove: () => _removePet(pet),
+                onRemove: () => _confirmAndRemovePet(pet),
               ),
             ),
           ),
@@ -788,14 +1149,185 @@ class _EmptyPetsCard extends StatelessWidget {
   }
 }
 
+class _PetSummaryStrip extends StatelessWidget {
+  const _PetSummaryStrip({
+    required this.totalCount,
+    required this.vaccinatedCount,
+    required this.dueCount,
+    required this.activePetName,
+  });
+
+  final int totalCount;
+  final int vaccinatedCount;
+  final int dueCount;
+  final String activePetName;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerLow,
+        borderRadius: const BorderRadius.all(Radius.circular(18)),
+        border: Border.all(
+          color: colors.outlineVariant.withValues(alpha: 0.6),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _SummaryStat(
+                label: 'Total',
+                value: '$totalCount',
+                color: AppTheme.primaryCoral,
+              ),
+              _SummaryStat(
+                label: 'Vaccinated',
+                value: '$vaccinatedCount',
+                color: AppTheme.secondaryTeal,
+              ),
+              _SummaryStat(
+                label: 'Due',
+                value: '$dueCount',
+                color: dueCount > 0 ? colors.error : colors.onSurfaceVariant,
+              ),
+            ],
+          ),
+          if (activePetName.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                const Icon(
+                  Icons.star_rounded,
+                  size: 16,
+                  color: AppTheme.primaryCoral,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Active pet: $activePetName',
+                    key: const Key('active_pet_banner_text'),
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryStat extends StatelessWidget {
+  const _SummaryStat({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoMatchingPetsCard extends StatelessWidget {
+  const _NoMatchingPetsCard({required this.onClearFilters});
+
+  final VoidCallback onClearFilters;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Card(
+      color: colors.surfaceContainerLow,
+      child: Padding(
+        padding: const EdgeInsets.all(22),
+        child: Column(
+          children: [
+            Icon(
+              Icons.search_off_rounded,
+              size: 36,
+              color: colors.onSurfaceVariant,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'No matching pets',
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Try a different name, breed, or species filter.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: colors.onSurfaceVariant),
+            ),
+            const SizedBox(height: 14),
+            TextButton.icon(
+              key: const Key('clear_pet_filters_button'),
+              onPressed: onClearFilters,
+              icon: const Icon(Icons.refresh_rounded, size: 18),
+              label: const Text('Clear filters'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _PetCard extends StatelessWidget {
   const _PetCard({
     required this.pet,
+    required this.isActive,
+    required this.onTap,
+    required this.onSetActive,
+    required this.onToggleVaccination,
     required this.onEdit,
     required this.onRemove,
   });
 
   final PetProfile pet;
+  final bool isActive;
+  final VoidCallback onTap;
+  final VoidCallback onSetActive;
+  final VoidCallback onToggleVaccination;
   final VoidCallback onEdit;
   final VoidCallback onRemove;
 
@@ -807,107 +1339,385 @@ class _PetCard extends StatelessWidget {
         ? AppTheme.secondaryTeal
         : AppTheme.primaryCoral;
     final extraDetails = <String>[
+      pet.species.label,
       if (pet.gender != PetGender.unknown) pet.gender.label,
       if (pet.color.trim().isNotEmpty) pet.color.trim(),
       if (pet.microchipId.trim().isNotEmpty) 'ID: ${pet.microchipId.trim()}',
     ].join(' • ');
 
     return Card(
+      key: Key('pet_card_${pet.id}'),
       color: colors.surfaceContainerLow,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: badgeColor.withValues(alpha: 0.14),
-                borderRadius: const BorderRadius.all(Radius.circular(14)),
-              ),
-              child: Icon(Icons.pets_rounded, color: badgeColor),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: const BorderRadius.all(Radius.circular(20)),
+        side: isActive
+            ? const BorderSide(color: AppTheme.primaryCoral, width: 1.5)
+            : BorderSide.none,
+      ),
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            children: [
+              Row(
                 children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          pet.name,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w800,
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: badgeColor.withValues(alpha: 0.14),
+                      borderRadius: const BorderRadius.all(Radius.circular(14)),
+                    ),
+                    child: Icon(Icons.pets_rounded, color: badgeColor),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                pet.name,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.titleMedium?.copyWith(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            if (isActive) ...[
+                              const SizedBox(width: 6),
+                              Container(
+                                key: Key('active_badge_${pet.id}'),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: AppTheme.primaryCoral.withValues(
+                                    alpha: 0.14,
+                                  ),
+                                  borderRadius: const BorderRadius.all(
+                                    Radius.circular(999),
+                                  ),
+                                ),
+                                child: const Text(
+                                  'Primary',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: AppTheme.primaryCoral,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${pet.breed} • ${pet.ageLabel} • ${pet.weightKg.toStringAsFixed(1)} kg',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
                           ),
+                        ),
+                        if (extraDetails.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            extraDetails,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: colors.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    key: Key('set_active_pet_${pet.id}'),
+                    tooltip: isActive
+                        ? '${pet.name} is active'
+                        : 'Set ${pet.name} as active',
+                    onPressed: onSetActive,
+                    icon: Icon(
+                      isActive ? Icons.star_rounded : Icons.star_outline_rounded,
+                      color: isActive
+                          ? AppTheme.primaryCoral
+                          : colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  InkWell(
+                    key: Key('toggle_vaccine_${pet.id}'),
+                    borderRadius: const BorderRadius.all(Radius.circular(999)),
+                    onTap: onToggleVaccination,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: (pet.isVaccinated
+                                ? AppTheme.secondaryTeal
+                                : colors.error)
+                            .withValues(alpha: 0.14),
+                        borderRadius: const BorderRadius.all(
+                          Radius.circular(999),
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: (pet.isVaccinated
-                                  ? AppTheme.secondaryTeal
-                                  : colors.outline)
-                              .withValues(alpha: 0.14),
-                          borderRadius:
-                              const BorderRadius.all(Radius.circular(999)),
-                        ),
-                        child: Text(
-                          pet.isVaccinated ? 'Vaccinated' : 'Due',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            pet.isVaccinated
+                                ? Icons.verified_rounded
+                                : Icons.schedule_rounded,
+                            size: 14,
                             color: pet.isVaccinated
                                 ? AppTheme.secondaryTeal
-                                : colors.onSurfaceVariant,
+                                : colors.error,
                           ),
+                          const SizedBox(width: 4),
+                          Text(
+                            pet.isVaccinated ? 'Vaccinated' : 'Due',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: pet.isVaccinated
+                                  ? AppTheme.secondaryTeal
+                                  : colors.error,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  IconButton(
+                    tooltip: 'Edit ${pet.name}',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onEdit,
+                    icon: Icon(
+                      Icons.edit_outlined,
+                      size: 20,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                  IconButton(
+                    key: Key('remove_pet_${pet.id}'),
+                    tooltip: 'Remove ${pet.name}',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onRemove,
+                    icon: Icon(
+                      Icons.delete_outline_rounded,
+                      size: 20,
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PetDetailSheet extends StatelessWidget {
+  const _PetDetailSheet({
+    required this.pet,
+    required this.isActive,
+    required this.onSetActive,
+    required this.onToggleVaccination,
+    required this.onEdit,
+    required this.onRemove,
+  });
+
+  final PetProfile pet;
+  final bool isActive;
+  final VoidCallback onSetActive;
+  final VoidCallback onToggleVaccination;
+  final VoidCallback onEdit;
+  final VoidCallback onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 26,
+                  backgroundColor: AppTheme.primaryCoral.withValues(alpha: 0.14),
+                  child: const Icon(
+                    Icons.pets_rounded,
+                    color: AppTheme.primaryCoral,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        pet.name,
+                        style: theme.textTheme.headlineSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      Text(
+                        '${pet.species.label} • ${pet.breed}',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.onSurfaceVariant,
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${pet.breed} • ${pet.ageLabel} • ${pet.weightKg.toStringAsFixed(1)} kg',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                  if (extraDetails.isNotEmpty) ...[
-                    const SizedBox(height: 2),
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            _DetailRow(label: 'Age', value: pet.ageLabel),
+            _DetailRow(
+              label: 'Weight',
+              value: '${pet.weightKg.toStringAsFixed(1)} kg',
+            ),
+            _DetailRow(label: 'Gender', value: pet.gender.label),
+            if (pet.color.trim().isNotEmpty)
+              _DetailRow(label: 'Coat / Color', value: pet.color.trim()),
+            if (pet.microchipId.trim().isNotEmpty)
+              _DetailRow(
+                label: 'Microchip ID',
+                value: pet.microchipId.trim(),
+              ),
+            _DetailRow(
+              label: 'Vaccinations',
+              value: pet.isVaccinated ? 'Up to date' : 'Due for review',
+            ),
+            if (pet.notes.trim().isNotEmpty) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: colors.surfaceContainerHighest.withValues(alpha: 0.6),
+                  borderRadius: const BorderRadius.all(Radius.circular(14)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      extraDetails,
-                      overflow: TextOverflow.ellipsis,
+                      'Care notes',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: colors.onSurfaceVariant,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.secondaryTeal,
                       ),
                     ),
+                    const SizedBox(height: 4),
+                    Text(pet.notes.trim()),
                   ],
-                ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
+            if (!isActive) ...[
+              FilledButton.icon(
+                onPressed: onSetActive,
+                icon: const Icon(Icons.star_rounded),
+                label: const Text('Set as primary pet'),
+              ),
+              const SizedBox(height: 8),
+            ],
+            OutlinedButton.icon(
+              onPressed: onToggleVaccination,
+              icon: const Icon(Icons.vaccines_outlined),
+              label: Text(
+                pet.isVaccinated
+                    ? 'Mark vaccination as due'
+                    : 'Mark as vaccinated',
               ),
             ),
-            IconButton(
-              tooltip: 'Edit ${pet.name}',
-              onPressed: onEdit,
-              icon: Icon(
-                Icons.edit_outlined,
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-            IconButton(
-              tooltip: 'Remove ${pet.name}',
-              onPressed: onRemove,
-              icon: Icon(
-                Icons.delete_outline_rounded,
-                color: colors.onSurfaceVariant,
-              ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: onEdit,
+                    icon: const Icon(Icons.edit_outlined),
+                    label: const Text('Edit'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: colors.error,
+                      side: BorderSide(color: colors.error),
+                    ),
+                    onPressed: onRemove,
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    label: const Text('Remove'),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({
+    required this.label,
+    required this.value,
+  });
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 112,
+            child: Text(
+              label,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    fontWeight: FontWeight.w600,
+                  ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              value,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+          ),
+        ],
       ),
     );
   }

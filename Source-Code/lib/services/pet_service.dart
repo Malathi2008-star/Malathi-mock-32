@@ -9,6 +9,7 @@ class PetService {
   static const String _petsPrefix = 'petready_pets_v1_';
   static const String _seededPrefix = 'petready_pets_seeded_v1_';
   static const String _readUpdatesPrefix = 'petready_read_updates_v1_';
+  static const String _activePetPrefix = 'petready_active_pet_v1_';
 
   Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
 
@@ -77,7 +78,62 @@ class PetService {
     final pets = await loadPets(email);
     final updated = pets.where((pet) => pet.id != petId).toList();
     await _savePets(prefs, _userKey(_petsPrefix, email), updated);
+
+    final activeKey = _userKey(_activePetPrefix, email);
+    if (prefs.getString(activeKey) == petId) {
+      if (updated.isNotEmpty) {
+        await prefs.setString(activeKey, updated.first.id);
+      } else {
+        await prefs.remove(activeKey);
+      }
+    }
     return updated;
+  }
+
+  Future<List<PetProfile>> togglePetVaccination({
+    required String email,
+    required String petId,
+  }) async {
+    final prefs = await _prefs();
+    final pets = await loadPets(email);
+    final updated = pets.map((pet) {
+      if (pet.id != petId) {
+        return pet;
+      }
+      return PetProfile(
+        id: pet.id,
+        name: pet.name,
+        species: pet.species,
+        breed: pet.breed,
+        ageLabel: pet.ageLabel,
+        weightKg: pet.weightKg,
+        isVaccinated: !pet.isVaccinated,
+        gender: pet.gender,
+        color: pet.color,
+        microchipId: pet.microchipId,
+        notes: pet.notes,
+      );
+    }).toList();
+    await _savePets(prefs, _userKey(_petsPrefix, email), updated);
+    return updated;
+  }
+
+  Future<String?> loadActivePetId(String email) async {
+    final prefs = await _prefs();
+    return prefs.getString(_userKey(_activePetPrefix, email));
+  }
+
+  Future<void> setActivePetId({
+    required String email,
+    required String? petId,
+  }) async {
+    final prefs = await _prefs();
+    final key = _userKey(_activePetPrefix, email);
+    if (petId == null || petId.trim().isEmpty) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setString(key, petId.trim());
+    }
   }
 
   Future<Set<String>> loadReadUpdateIds(String email) async {
@@ -115,6 +171,8 @@ class PetService {
     final newSeededKey = _userKey(_seededPrefix, newNorm);
     final oldReadKey = _userKey(_readUpdatesPrefix, oldNorm);
     final newReadKey = _userKey(_readUpdatesPrefix, newNorm);
+    final oldActivePetKey = _userKey(_activePetPrefix, oldNorm);
+    final newActivePetKey = _userKey(_activePetPrefix, newNorm);
 
     final petsJson = prefs.getString(oldPetsKey);
     if (petsJson != null) {
@@ -132,6 +190,12 @@ class PetService {
     if (readIds != null) {
       await prefs.setStringList(newReadKey, readIds);
       await prefs.remove(oldReadKey);
+    }
+
+    final activePetId = prefs.getString(oldActivePetKey);
+    if (activePetId != null) {
+      await prefs.setString(newActivePetKey, activePetId);
+      await prefs.remove(oldActivePetKey);
     }
   }
 

@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [40f7eac] - 2026-12-31 15:22:32 IST
+
+- **Progression**: `8e3e5e1` --> `f33e9a2` --> `40f7eac`
+- **Old Commit Hash**: `8e3e5e1` (changelog commit: `f33e9a2`)
+- **New Commit Hash**: `40f7eac`
+- **Timestamp (IST)**: `2026-12-31 15:22:32 IST`
+- **Commit Message**: `feat(learning): add pet safety learning modules with lessons and quizzes`
+
+### Progression Summary
+Added `LearningDifficulty`, `LearningLesson`, `LearningQuizQuestion`, `LearningModule`, and five curated pet safety modules (`PetSafetyLearningContent`) in `Source-Code/lib/models/learning_module.dart`.
+Extended `PetService` with per-user lesson completion tracking, best quiz score persistence, and email migration support via `SharedPreferences`.
+Built `LearningModulesScreen` and `LearningModuleDetailScreen` (`Source-Code/lib/screens/learning_modules_screen.dart`) with overall progress tracking, search, difficulty filters, interactive lesson checkboxes, and quick quizzes with answer explanations.
+Added the Pet Safety Learning Modules card to the Safety tab in `DashboardScreen`, and added unit and widget tests in `Source-Code/test/learning_modules_test.dart`.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`, `2026-12-31__14-25-57.log`, `2026-12-31__15-01-49.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [8e3e5e1] - 2026-12-31 14:57:55 IST
 
 - **Progression**: `cc20d7a` --> `1feff53` --> `8e3e5e1`

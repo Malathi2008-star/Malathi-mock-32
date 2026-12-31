@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'screens/login_screen.dart';
+import 'screens/register_screen.dart';
 import 'theme/app_theme.dart';
 import 'widgets/pet_themed_background.dart';
 
@@ -13,30 +14,62 @@ class PetReadyApp extends StatefulWidget {
 
 class _PetReadyAppState extends State<PetReadyApp> {
   final ThemeMode _themeMode = ThemeMode.system;
+  bool _showRegister = false;
   String? _signedInEmail;
+  String? _signedInName;
 
   void _handleLoginSuccess(String email, bool rememberMe) {
-    setState(() => _signedInEmail = email);
+    setState(() {
+      _signedInEmail = email;
+      _signedInName = null;
+      _showRegister = false;
+    });
+  }
+
+  void _handleRegisterSuccess(String fullName, String email, String mobile) {
+    setState(() {
+      _signedInName = fullName;
+      _signedInEmail = email;
+      _showRegister = false;
+    });
   }
 
   void _handleSignOut() {
-    setState(() => _signedInEmail = null);
+    setState(() {
+      _signedInEmail = null;
+      _signedInName = null;
+      _showRegister = false;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final Widget home;
+    if (_signedInEmail != null) {
+      home = _PetReadyWelcomeScreen(
+        email: _signedInEmail!,
+        fullName: _signedInName,
+        onSignOut: _handleSignOut,
+      );
+    } else if (_showRegister) {
+      home = RegisterScreen(
+        onRegisterSuccess: _handleRegisterSuccess,
+        onBackToLogin: () => setState(() => _showRegister = false),
+      );
+    } else {
+      home = LoginScreen(
+        onLoginSuccess: _handleLoginSuccess,
+        onNavigateToRegister: () => setState(() => _showRegister = true),
+      );
+    }
+
     return MaterialApp(
       title: 'PetReady',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: _themeMode,
-      home: _signedInEmail == null
-          ? LoginScreen(onLoginSuccess: _handleLoginSuccess)
-          : _PetReadyWelcomeScreen(
-              email: _signedInEmail!,
-              onSignOut: _handleSignOut,
-            ),
+      home: home,
     );
   }
 }
@@ -45,15 +78,20 @@ class _PetReadyWelcomeScreen extends StatelessWidget {
   const _PetReadyWelcomeScreen({
     required this.email,
     required this.onSignOut,
+    this.fullName,
   });
 
   final String email;
+  final String? fullName;
   final VoidCallback onSignOut;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final greeting = (fullName != null && fullName!.isNotEmpty)
+        ? 'Welcome, $fullName!'
+        : 'Welcome to PetReady!';
 
     return Scaffold(
       body: PetThemedBackground(
@@ -81,7 +119,7 @@ class _PetReadyWelcomeScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 16),
                         Text(
-                          'Welcome to PetReady!',
+                          greeting,
                           textAlign: TextAlign.center,
                           style: theme.textTheme.headlineSmall?.copyWith(
                             fontWeight: FontWeight.w800,

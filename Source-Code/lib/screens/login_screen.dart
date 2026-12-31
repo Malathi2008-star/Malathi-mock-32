@@ -11,9 +11,11 @@ class LoginScreen extends StatefulWidget {
   const LoginScreen({
     super.key,
     required this.onLoginSuccess,
+    this.onNavigateToRegister,
   });
 
   final void Function(String email, bool rememberMe) onLoginSuccess;
+  final VoidCallback? onNavigateToRegister;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -84,6 +86,11 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   void _showCreateAccountInfo() {
+    if (widget.onNavigateToRegister != null) {
+      widget.onNavigateToRegister!();
+      return;
+    }
+
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(

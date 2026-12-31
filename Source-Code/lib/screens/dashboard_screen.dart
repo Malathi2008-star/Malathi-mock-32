@@ -10,6 +10,7 @@ import '../models/vet_hospital.dart';
 import '../services/auth_service.dart';
 import '../services/pet_service.dart';
 import '../theme/app_theme.dart';
+import '../utils/global_search.dart';
 import 'earthquake_safety_screen.dart';
 import 'emergency_contacts_screen.dart';
 import 'emergency_prep_checklist_screen.dart';
@@ -17,6 +18,7 @@ import 'emergency_shelters_screen.dart';
 import 'evacuation_planner_screen.dart';
 import 'fire_safety_screen.dart';
 import 'flood_safety_screen.dart';
+import 'global_search_screen.dart';
 import 'medical_records_screen.dart';
 import 'pet_registration_screen.dart';
 import 'profile_screen.dart';
@@ -271,6 +273,75 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return _allPrepItems
         .where((item) => _completedPrepIds.contains(item.id))
         .length;
+  }
+
+  Future<void> _openGlobalSearch({String initialQuery = ''}) async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => GlobalSearchScreen(
+          pets: _pets,
+          customVets: _customVetHospitals,
+          customShelters: _customShelters,
+          customContacts: _customContacts,
+          medicalRecords: _medicalRecords,
+          initialQuery: initialQuery,
+          onSelectResult: _handleSearchSelection,
+        ),
+      ),
+    );
+  }
+
+  void _handleSearchSelection(SearchResultItem item) {
+    Navigator.of(context).pop();
+    switch (item.category) {
+      case SearchCategory.pet:
+        PetProfile? matchedPet;
+        for (final pet in _pets) {
+          if (pet.id == item.targetId) {
+            matchedPet = pet;
+            break;
+          }
+        }
+        if (matchedPet != null) {
+          _openPetDetails(matchedPet);
+        } else {
+          setState(() => _selectedTab = 1);
+        }
+      case SearchCategory.guide:
+        if (item.targetId == 'screen_flood') {
+          _openFloodSafety();
+        } else if (item.targetId == 'screen_fire') {
+          _openFireSafety();
+        } else if (item.targetId == 'screen_earthquake') {
+          _openEarthquakeSafety();
+        } else {
+          for (final guide in PetReadyContent.emergencyGuides) {
+            if (guide.id == item.targetId) {
+              _openEmergencyGuide(guide);
+              return;
+            }
+          }
+          setState(() => _selectedTab = 2);
+        }
+      case SearchCategory.safety:
+        for (final update in PetReadyContent.safetyUpdates) {
+          if (update.id == item.targetId) {
+            _openSafetyUpdate(update);
+            return;
+          }
+        }
+        setState(() => _selectedTab = 3);
+      case SearchCategory.vet:
+        _openVetHospitals();
+      case SearchCategory.shelter:
+        _openEmergencyShelters();
+      case SearchCategory.contact:
+        _openEmergencyContacts();
+      case SearchCategory.medical:
+        _openMedicalRecords(
+          initialPetId: item.targetId.isNotEmpty ? item.targetId : null,
+        );
+    }
   }
 
   Future<void> _openMedicalRecords({String? initialPetId}) async {
@@ -950,6 +1021,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
             IconButton(
+              key: const Key('home_search_icon_button'),
+              tooltip: 'Search PetReady',
+              onPressed: () => _openGlobalSearch(),
+              icon: const Icon(Icons.search_rounded),
+            ),
+            IconButton(
               key: const Key('edit_profile_button'),
               tooltip: 'Edit profile',
               onPressed: _openEditProfile,
@@ -963,7 +1040,47 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 18),
+        const SizedBox(height: 16),
+        InkWell(
+          key: const Key('home_search_bar'),
+          borderRadius: const BorderRadius.all(Radius.circular(16)),
+          onTap: () => _openGlobalSearch(),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerLow,
+              borderRadius: const BorderRadius.all(Radius.circular(16)),
+              border: Border.all(
+                color: colors.outlineVariant.withValues(alpha: 0.75),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.search_rounded,
+                  color: colors.onSurfaceVariant,
+                  size: 20,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Search pets, guides, vets, shelters, records...',
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.tune_rounded,
+                  color: colors.onSurfaceVariant,
+                  size: 18,
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
         _buildHeroCard(context),
         const SizedBox(height: 22),
         _SectionHeader(

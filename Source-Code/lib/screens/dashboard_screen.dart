@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/evacuation_plan.dart';
 import '../models/pet_content.dart';
 import '../models/user_account.dart';
 import '../services/auth_service.dart';
 import '../services/pet_service.dart';
 import '../theme/app_theme.dart';
 import 'emergency_prep_checklist_screen.dart';
+import 'evacuation_planner_screen.dart';
 import 'pet_registration_screen.dart';
 import 'profile_screen.dart';
 
@@ -60,6 +62,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Set<String> _readUpdateIds = const <String>{};
   Set<String> _completedPrepIds = const <String>{};
   List<PrepChecklistItem> _customPrepItems = const <PrepChecklistItem>[];
+  EvacuationPlan? _evacuationPlan;
   bool _isLoading = true;
 
   String get _displayName {
@@ -190,6 +193,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final activePetId = await _petService.loadActivePetId(_user.email);
     final prepIds = await _petService.loadCompletedPrepIds(_user.email);
     final customPrep = await _petService.loadCustomPrepItems(_user.email);
+    final evacPlan = await _petService.loadEvacuationPlan(_user.email);
     if (!mounted) {
       return;
     }
@@ -198,6 +202,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _readUpdateIds = readIds;
       _completedPrepIds = prepIds;
       _customPrepItems = customPrep;
+      _evacuationPlan = evacPlan;
       _activePetId = (activePetId != null &&
               pets.any((pet) => pet.id == activePetId))
           ? activePetId
@@ -232,6 +237,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return _allPrepItems
         .where((item) => _completedPrepIds.contains(item.id))
         .length;
+  }
+
+  Future<void> _openEvacuationPlanner() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => EvacuationPlannerScreen(
+          pets: _pets,
+          initialPlan: _evacuationPlan,
+          ownerName: _displayName,
+          onSavePlan: (plan) async {
+            final saved = await _petService.saveEvacuationPlan(
+              email: _user.email,
+              plan: plan,
+            );
+            if (mounted) {
+              setState(() => _evacuationPlan = saved);
+            }
+            return saved;
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _openPrepChecklist() async {
@@ -1079,6 +1106,66 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         child: const Text('Open list'),
                       ),
                     ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          key: const Key('evacuation_planner_card'),
+          color: AppTheme.primaryCoral.withValues(alpha: 0.10),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _openEvacuationPlanner,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryCoral.withValues(alpha: 0.16),
+                      borderRadius: const BorderRadius.all(Radius.circular(14)),
+                    ),
+                    child: const Icon(
+                      Icons.directions_run_rounded,
+                      color: AppTheme.primaryCoral,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Pet Evacuation Planner',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _evacuationPlan == null
+                              ? 'Set safe shelters, vet contacts, and exit routes.'
+                              : '${_evacuationPlan!.completedCoreFields}/${EvacuationPlan.totalCoreFields} details ready'
+                                  '${_evacuationPlan!.primaryShelter.isNotEmpty ? ' • ${_evacuationPlan!.primaryShelter}' : ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  TextButton(
+                    key: const Key('open_evacuation_planner_button'),
+                    onPressed: _openEvacuationPlanner,
+                    child: Text(_evacuationPlan == null ? 'Plan' : 'Edit'),
                   ),
                 ],
               ),

@@ -141,12 +141,26 @@ void main() {
       await tester.tap(find.byKey(const Key('add_pet_button')));
       await tester.pumpAndSettle();
 
-      await tester.enterText(find.byKey(const Key('pet_name_field')), 'Luna');
-      await tester.enterText(find.byKey(const Key('pet_breed_field')), 'Beagle');
-      await tester.enterText(find.byKey(const Key('pet_age_field')), '3 yrs');
-      await tester.enterText(find.byKey(const Key('pet_weight_field')), '10.2');
-      await tester.ensureVisible(find.byKey(const Key('save_pet_button')));
-      await tester.tap(find.byKey(const Key('save_pet_button')));
+      await tester.enterText(
+        find.byKey(const Key('reg_pet_name_field')),
+        'Luna',
+      );
+      await tester.enterText(
+        find.byKey(const Key('reg_pet_breed_field')),
+        'Beagle',
+      );
+      await tester.enterText(
+        find.byKey(const Key('reg_pet_age_field')),
+        '3 yrs',
+      );
+      await tester.enterText(
+        find.byKey(const Key('reg_pet_weight_field')),
+        '10.2',
+      );
+      await tester.ensureVisible(
+        find.byKey(const Key('save_pet_profile_button')),
+      );
+      await tester.tap(find.byKey(const Key('save_pet_profile_button')));
       await tester.pumpAndSettle();
 
       expect(find.text('Luna'), findsOneWidget);

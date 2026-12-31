@@ -19,6 +19,25 @@ enum PetSpecies {
   }
 }
 
+enum PetGender {
+  male('Male'),
+  female('Female'),
+  unknown('Not specified');
+
+  const PetGender(this.label);
+
+  final String label;
+
+  static PetGender fromName(String? value) {
+    for (final gender in PetGender.values) {
+      if (gender.name == value) {
+        return gender;
+      }
+    }
+    return PetGender.unknown;
+  }
+}
+
 class PetProfile {
   const PetProfile({
     required this.id,
@@ -28,6 +47,10 @@ class PetProfile {
     required this.ageLabel,
     required this.weightKg,
     required this.isVaccinated,
+    this.gender = PetGender.unknown,
+    this.color = '',
+    this.microchipId = '',
+    this.notes = '',
   });
 
   final String id;
@@ -37,6 +60,10 @@ class PetProfile {
   final String ageLabel;
   final double weightKg;
   final bool isVaccinated;
+  final PetGender gender;
+  final String color;
+  final String microchipId;
+  final String notes;
 
   Map<String, dynamic> toJson() {
     return {
@@ -47,6 +74,10 @@ class PetProfile {
       'ageLabel': ageLabel,
       'weightKg': weightKg,
       'isVaccinated': isVaccinated,
+      'gender': gender.name,
+      'color': color,
+      'microchipId': microchipId,
+      'notes': notes,
     };
   }
 
@@ -59,6 +90,10 @@ class PetProfile {
       ageLabel: json['ageLabel'] as String? ?? '1 yr',
       weightKg: (json['weightKg'] as num?)?.toDouble() ?? 0.0,
       isVaccinated: json['isVaccinated'] as bool? ?? false,
+      gender: PetGender.fromName(json['gender'] as String?),
+      color: json['color'] as String? ?? '',
+      microchipId: json['microchipId'] as String? ?? '',
+      notes: json['notes'] as String? ?? '',
     );
   }
 }

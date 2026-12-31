@@ -4,6 +4,7 @@ import '../models/pet_content.dart';
 import '../models/user_account.dart';
 import '../services/pet_service.dart';
 import '../theme/app_theme.dart';
+import 'pet_registration_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -85,11 +86,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Future<void> _openAddPetSheet() async {
-    final created = await showModalBottomSheet<PetProfile>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => const _AddPetSheet(),
+    final created = await Navigator.of(context).push<PetProfile>(
+      MaterialPageRoute(
+        builder: (_) => const PetRegistrationScreen(),
+      ),
     );
     if (created == null || !mounted) {
       return;
@@ -106,7 +106,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(
-        SnackBar(content: Text('${created.name} added to your pets!')),
+        SnackBar(content: Text('${created.name} registered successfully!')),
+      );
+  }
+
+  Future<void> _openEditPetScreen(PetProfile pet) async {
+    final updatedProfile = await Navigator.of(context).push<PetProfile>(
+      MaterialPageRoute(
+        builder: (_) => PetRegistrationScreen(initialPet: pet),
+      ),
+    );
+    if (updatedProfile == null || !mounted) {
+      return;
+    }
+
+    final updated = await _petService.updatePet(
+      email: widget.user.email,
+      pet: updatedProfile,
+    );
+    if (!mounted) {
+      return;
+    }
+    setState(() => _pets = updated);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(content: Text('${updatedProfile.name} profile updated.')),
       );
   }
 
@@ -268,6 +293,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   padding: const EdgeInsets.only(bottom: 10),
                   child: _PetCard(
                     pet: pet,
+                    onEdit: () => _openEditPetScreen(pet),
                     onRemove: () => _removePet(pet),
                   ),
                 ),
@@ -429,6 +455,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               padding: const EdgeInsets.only(bottom: 12),
               child: _PetCard(
                 pet: pet,
+                onEdit: () => _openEditPetScreen(pet),
                 onRemove: () => _removePet(pet),
               ),
             ),
@@ -697,10 +724,12 @@ class _EmptyPetsCard extends StatelessWidget {
 class _PetCard extends StatelessWidget {
   const _PetCard({
     required this.pet,
+    required this.onEdit,
     required this.onRemove,
   });
 
   final PetProfile pet;
+  final VoidCallback onEdit;
   final VoidCallback onRemove;
 
   @override
@@ -710,6 +739,11 @@ class _PetCard extends StatelessWidget {
     final badgeColor = pet.species == PetSpecies.cat
         ? AppTheme.secondaryTeal
         : AppTheme.primaryCoral;
+    final extraDetails = <String>[
+      if (pet.gender != PetGender.unknown) pet.gender.label,
+      if (pet.color.trim().isNotEmpty) pet.color.trim(),
+      if (pet.microchipId.trim().isNotEmpty) 'ID: ${pet.microchipId.trim()}',
+    ].join(' • ');
 
     return Card(
       color: colors.surfaceContainerLow,
@@ -776,7 +810,25 @@ class _PetCard extends StatelessWidget {
                       color: colors.onSurfaceVariant,
                     ),
                   ),
+                  if (extraDetails.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      extraDetails,
+                      overflow: TextOverflow.ellipsis,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
                 ],
+              ),
+            ),
+            IconButton(
+              tooltip: 'Edit ${pet.name}',
+              onPressed: onEdit,
+              icon: Icon(
+                Icons.edit_outlined,
+                color: colors.onSurfaceVariant,
               ),
             ),
             IconButton(
@@ -1125,169 +1177,6 @@ class _SafetyUpdateSheet extends StatelessWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _AddPetSheet extends StatefulWidget {
-  const _AddPetSheet();
-
-  @override
-  State<_AddPetSheet> createState() => _AddPetSheetState();
-}
-
-class _AddPetSheetState extends State<_AddPetSheet> {
-  final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController();
-  final _breedController = TextEditingController();
-  final _ageController = TextEditingController();
-  final _weightController = TextEditingController();
-
-  PetSpecies _species = PetSpecies.dog;
-  bool _isVaccinated = true;
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _breedController.dispose();
-    _ageController.dispose();
-    _weightController.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    if (!(_formKey.currentState?.validate() ?? false)) {
-      return;
-    }
-
-    final parsedWeight =
-        double.tryParse(_weightController.text.trim()) ?? 0.0;
-    final pet = PetProfile(
-      id: 'pet_${DateTime.now().microsecondsSinceEpoch}',
-      name: _nameController.text.trim(),
-      species: _species,
-      breed: _breedController.text.trim(),
-      ageLabel: _ageController.text.trim(),
-      weightKg: parsedWeight,
-      isVaccinated: _isVaccinated,
-    );
-    Navigator.of(context).pop(pet);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 4, 20, bottomInset + 24),
-      child: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                'Register a pet',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-              ),
-              const SizedBox(height: 14),
-              Wrap(
-                spacing: 8,
-                runSpacing: 6,
-                children: PetSpecies.values.map((species) {
-                  return ChoiceChip(
-                    label: Text(species.label),
-                    selected: _species == species,
-                    onSelected: (_) => setState(() => _species = species),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 14),
-              TextFormField(
-                key: const Key('pet_name_field'),
-                controller: _nameController,
-                textCapitalization: TextCapitalization.words,
-                validator: (value) => (value == null || value.trim().isEmpty)
-                    ? 'Please enter your pet\'s name.'
-                    : null,
-                decoration: const InputDecoration(
-                  labelText: 'Pet name',
-                  hintText: 'Luna',
-                  prefixIcon: Icon(Icons.pets_rounded),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                key: const Key('pet_breed_field'),
-                controller: _breedController,
-                textCapitalization: TextCapitalization.words,
-                validator: (value) => (value == null || value.trim().isEmpty)
-                    ? 'Please enter the breed.'
-                    : null,
-                decoration: const InputDecoration(
-                  labelText: 'Breed',
-                  hintText: 'Beagle',
-                ),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      key: const Key('pet_age_field'),
-                      controller: _ageController,
-                      validator: (value) =>
-                          (value == null || value.trim().isEmpty)
-                              ? 'Required'
-                              : null,
-                      decoration: const InputDecoration(
-                        labelText: 'Age',
-                        hintText: '2 yrs',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
-                      key: const Key('pet_weight_field'),
-                      controller: _weightController,
-                      keyboardType:
-                          const TextInputType.numberWithOptions(decimal: true),
-                      validator: (value) {
-                        final parsed = double.tryParse(value?.trim() ?? '');
-                        if (parsed == null || parsed <= 0) {
-                          return 'Enter valid kg';
-                        }
-                        return null;
-                      },
-                      decoration: const InputDecoration(
-                        labelText: 'Weight (kg)',
-                        hintText: '8.5',
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('Vaccinations up to date'),
-                value: _isVaccinated,
-                onChanged: (value) => setState(() => _isVaccinated = value),
-              ),
-              const SizedBox(height: 12),
-              FilledButton(
-                key: const Key('save_pet_button'),
-                onPressed: _save,
-                child: const Text('Save pet'),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

@@ -56,6 +56,19 @@ class PetService {
     return updated;
   }
 
+  Future<List<PetProfile>> updatePet({
+    required String email,
+    required PetProfile pet,
+  }) async {
+    final prefs = await _prefs();
+    final pets = await loadPets(email);
+    final updated = pets
+        .map((existing) => existing.id == pet.id ? pet : existing)
+        .toList();
+    await _savePets(prefs, _userKey(_petsPrefix, email), updated);
+    return updated;
+  }
+
   Future<List<PetProfile>> removePet({
     required String email,
     required String petId,
@@ -104,6 +117,8 @@ class PetService {
         ageLabel: '2 yrs',
         weightKg: 26.5,
         isVaccinated: true,
+        gender: PetGender.male,
+        color: 'Golden',
       ),
       PetProfile(
         id: 'starter_milo',
@@ -113,6 +128,8 @@ class PetService {
         ageLabel: '1 yr',
         weightKg: 4.2,
         isVaccinated: true,
+        gender: PetGender.male,
+        color: 'Ginger & White',
       ),
     ];
   }

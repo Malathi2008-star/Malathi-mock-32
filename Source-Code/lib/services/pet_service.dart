@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/emergency_shelter.dart';
 import '../models/evacuation_plan.dart';
 import '../models/pet_content.dart';
 import '../models/vet_hospital.dart';
@@ -17,6 +18,8 @@ class PetService {
   static const String _evacPlanPrefix = 'petready_evac_plan_v1_';
   static const String _vetHospitalsPrefix = 'petready_vet_hospitals_v1_';
   static const String _preferredVetPrefix = 'petready_preferred_vet_v1_';
+  static const String _sheltersPrefix = 'petready_shelters_v1_';
+  static const String _preferredShelterPrefix = 'petready_preferred_shelter_v1_';
 
   Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
 
@@ -315,6 +318,70 @@ class PetService {
     }
   }
 
+  Future<List<EmergencyShelter>> loadCustomShelters(String email) async {
+    final prefs = await _prefs();
+    final raw = prefs.getString(_userKey(_sheltersPrefix, email));
+    if (raw == null || raw.isEmpty) {
+      return <EmergencyShelter>[];
+    }
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      return decoded
+          .whereType<Map<String, dynamic>>()
+          .map(EmergencyShelter.fromJson)
+          .toList();
+    } catch (_) {
+      return <EmergencyShelter>[];
+    }
+  }
+
+  Future<List<EmergencyShelter>> addCustomShelter({
+    required String email,
+    required EmergencyShelter shelter,
+  }) async {
+    final prefs = await _prefs();
+    final current = await loadCustomShelters(email);
+    final updated = <EmergencyShelter>[shelter, ...current];
+    final encoded = jsonEncode(updated.map((entry) => entry.toJson()).toList());
+    await prefs.setString(_userKey(_sheltersPrefix, email), encoded);
+    return updated;
+  }
+
+  Future<List<EmergencyShelter>> removeCustomShelter({
+    required String email,
+    required String shelterId,
+  }) async {
+    final prefs = await _prefs();
+    final current = await loadCustomShelters(email);
+    final updated = current.where((entry) => entry.id != shelterId).toList();
+    final encoded = jsonEncode(updated.map((entry) => entry.toJson()).toList());
+    await prefs.setString(_userKey(_sheltersPrefix, email), encoded);
+
+    final prefKey = _userKey(_preferredShelterPrefix, email);
+    if (prefs.getString(prefKey) == shelterId) {
+      await prefs.remove(prefKey);
+    }
+    return updated;
+  }
+
+  Future<String?> loadPreferredShelterId(String email) async {
+    final prefs = await _prefs();
+    return prefs.getString(_userKey(_preferredShelterPrefix, email));
+  }
+
+  Future<void> setPreferredShelterId({
+    required String email,
+    required String? shelterId,
+  }) async {
+    final prefs = await _prefs();
+    final key = _userKey(_preferredShelterPrefix, email);
+    if (shelterId == null || shelterId.trim().isEmpty) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setString(key, shelterId.trim());
+    }
+  }
+
   Future<Set<String>> loadReadUpdateIds(String email) async {
     final prefs = await _prefs();
     final list = prefs.getStringList(_userKey(_readUpdatesPrefix, email));
@@ -362,6 +429,10 @@ class PetService {
     final newVetKey = _userKey(_vetHospitalsPrefix, newNorm);
     final oldPrefVetKey = _userKey(_preferredVetPrefix, oldNorm);
     final newPrefVetKey = _userKey(_preferredVetPrefix, newNorm);
+    final oldShelterKey = _userKey(_sheltersPrefix, oldNorm);
+    final newShelterKey = _userKey(_sheltersPrefix, newNorm);
+    final oldPrefShelterKey = _userKey(_preferredShelterPrefix, oldNorm);
+    final newPrefShelterKey = _userKey(_preferredShelterPrefix, newNorm);
 
     final petsJson = prefs.getString(oldPetsKey);
     if (petsJson != null) {
@@ -415,6 +486,18 @@ class PetService {
     if (prefVet != null) {
       await prefs.setString(newPrefVetKey, prefVet);
       await prefs.remove(oldPrefVetKey);
+    }
+
+    final shelterJson = prefs.getString(oldShelterKey);
+    if (shelterJson != null) {
+      await prefs.setString(newShelterKey, shelterJson);
+      await prefs.remove(oldShelterKey);
+    }
+
+    final prefShelter = prefs.getString(oldPrefShelterKey);
+    if (prefShelter != null) {
+      await prefs.setString(newPrefShelterKey, prefShelter);
+      await prefs.remove(oldPrefShelterKey);
     }
   }
 

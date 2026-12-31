@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/emergency_shelter.dart';
 import '../models/evacuation_plan.dart';
 import '../models/pet_content.dart';
 import '../models/user_account.dart';
@@ -9,6 +10,7 @@ import '../services/pet_service.dart';
 import '../theme/app_theme.dart';
 import 'earthquake_safety_screen.dart';
 import 'emergency_prep_checklist_screen.dart';
+import 'emergency_shelters_screen.dart';
 import 'evacuation_planner_screen.dart';
 import 'fire_safety_screen.dart';
 import 'flood_safety_screen.dart';
@@ -69,6 +71,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<PrepChecklistItem> _customPrepItems = const <PrepChecklistItem>[];
   List<VetHospital> _customVetHospitals = const <VetHospital>[];
   String? _preferredVetId;
+  List<EmergencyShelter> _customShelters = const <EmergencyShelter>[];
+  String? _preferredShelterId;
   EvacuationPlan? _evacuationPlan;
   bool _isLoading = true;
 
@@ -202,6 +206,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final customPrep = await _petService.loadCustomPrepItems(_user.email);
     final customVets = await _petService.loadCustomVetHospitals(_user.email);
     final preferredVetId = await _petService.loadPreferredVetId(_user.email);
+    final customShelters = await _petService.loadCustomShelters(_user.email);
+    final preferredShelterId =
+        await _petService.loadPreferredShelterId(_user.email);
     final evacPlan = await _petService.loadEvacuationPlan(_user.email);
     if (!mounted) {
       return;
@@ -213,6 +220,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _customPrepItems = customPrep;
       _customVetHospitals = customVets;
       _preferredVetId = preferredVetId;
+      _customShelters = customShelters;
+      _preferredShelterId = preferredShelterId;
       _evacuationPlan = evacPlan;
       _activePetId = (activePetId != null &&
               pets.any((pet) => pet.id == activePetId))
@@ -248,6 +257,63 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return _allPrepItems
         .where((item) => _completedPrepIds.contains(item.id))
         .length;
+  }
+
+  Future<void> _openEmergencyShelters() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => EmergencySheltersScreen(
+          initialCustomShelters: _customShelters,
+          initialPreferredShelterId: _preferredShelterId,
+          onAddShelter: (shelter) async {
+            final updated = await _petService.addCustomShelter(
+              email: _user.email,
+              shelter: shelter,
+            );
+            if (mounted) {
+              setState(() => _customShelters = updated);
+            }
+            return updated;
+          },
+          onRemoveShelter: (shelterId) async {
+            final updated = await _petService.removeCustomShelter(
+              email: _user.email,
+              shelterId: shelterId,
+            );
+            if (mounted) {
+              setState(() {
+                _customShelters = updated;
+                if (_preferredShelterId == shelterId) {
+                  _preferredShelterId = null;
+                }
+              });
+            }
+            return updated;
+          },
+          onSetPreferred: (shelterId) async {
+            await _petService.setPreferredShelterId(
+              email: _user.email,
+              shelterId: shelterId,
+            );
+            if (mounted) {
+              setState(() => _preferredShelterId = shelterId);
+            }
+          },
+          onUseInEvacPlan: (shelter) async {
+            final basePlan = _evacuationPlan ?? const EvacuationPlan();
+            final updatedPlan = await _petService.saveEvacuationPlan(
+              email: _user.email,
+              plan: basePlan.copyWith(
+                primaryShelter: '${shelter.name} — ${shelter.address}',
+              ),
+            );
+            if (mounted) {
+              setState(() => _evacuationPlan = updatedPlan);
+            }
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _openVetHospitals() async {
@@ -1483,6 +1549,63 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     key: const Key('open_vet_hospitals_button'),
                     onPressed: _openVetHospitals,
                     child: const Text('Browse'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          key: const Key('emergency_shelters_card'),
+          color: AppTheme.primaryCoral.withValues(alpha: 0.10),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _openEmergencyShelters,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryCoral.withValues(alpha: 0.16),
+                      borderRadius: const BorderRadius.all(Radius.circular(14)),
+                    ),
+                    child: const Icon(
+                      Icons.home_work_rounded,
+                      color: AppTheme.primaryCoral,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Pet-Friendly Emergency Shelters',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${_customShelters.length + EmergencyShelterDefaults.sampleShelters.length} shelters • Filter by pet type & 24/7 intake.',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  TextButton(
+                    key: const Key('open_emergency_shelters_button'),
+                    onPressed: _openEmergencyShelters,
+                    child: const Text('View'),
                   ),
                 ],
               ),

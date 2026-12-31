@@ -11,6 +11,7 @@ class PetService {
   static const String _readUpdatesPrefix = 'petready_read_updates_v1_';
   static const String _activePetPrefix = 'petready_active_pet_v1_';
   static const String _prepDonePrefix = 'petready_prep_done_v1_';
+  static const String _customPrepPrefix = 'petready_custom_prep_v1_';
 
   Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
 
@@ -159,6 +160,63 @@ class PetService {
     return current;
   }
 
+  Future<Set<String>> setCompletedPrepIds({
+    required String email,
+    required Set<String> itemIds,
+  }) async {
+    final prefs = await _prefs();
+    final key = _userKey(_prepDonePrefix, email);
+    await prefs.setStringList(key, itemIds.toList());
+    return Set<String>.from(itemIds);
+  }
+
+  Future<List<PrepChecklistItem>> loadCustomPrepItems(String email) async {
+    final prefs = await _prefs();
+    final raw = prefs.getString(_userKey(_customPrepPrefix, email));
+    if (raw == null || raw.isEmpty) {
+      return <PrepChecklistItem>[];
+    }
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      return decoded
+          .whereType<Map<String, dynamic>>()
+          .map(PrepChecklistItem.fromJson)
+          .toList();
+    } catch (_) {
+      return <PrepChecklistItem>[];
+    }
+  }
+
+  Future<List<PrepChecklistItem>> addCustomPrepItem({
+    required String email,
+    required PrepChecklistItem item,
+  }) async {
+    final prefs = await _prefs();
+    final current = await loadCustomPrepItems(email);
+    final updated = <PrepChecklistItem>[item, ...current];
+    final encoded = jsonEncode(updated.map((entry) => entry.toJson()).toList());
+    await prefs.setString(_userKey(_customPrepPrefix, email), encoded);
+    return updated;
+  }
+
+  Future<List<PrepChecklistItem>> removeCustomPrepItem({
+    required String email,
+    required String itemId,
+  }) async {
+    final prefs = await _prefs();
+    final current = await loadCustomPrepItems(email);
+    final updated = current.where((entry) => entry.id != itemId).toList();
+    final encoded = jsonEncode(updated.map((entry) => entry.toJson()).toList());
+    await prefs.setString(_userKey(_customPrepPrefix, email), encoded);
+
+    final doneKey = _userKey(_prepDonePrefix, email);
+    final doneIds = prefs.getStringList(doneKey)?.toSet() ?? <String>{};
+    if (doneIds.remove(itemId)) {
+      await prefs.setStringList(doneKey, doneIds.toList());
+    }
+    return updated;
+  }
+
   Future<Set<String>> loadReadUpdateIds(String email) async {
     final prefs = await _prefs();
     final list = prefs.getStringList(_userKey(_readUpdatesPrefix, email));
@@ -198,6 +256,8 @@ class PetService {
     final newActivePetKey = _userKey(_activePetPrefix, newNorm);
     final oldPrepKey = _userKey(_prepDonePrefix, oldNorm);
     final newPrepKey = _userKey(_prepDonePrefix, newNorm);
+    final oldCustomPrepKey = _userKey(_customPrepPrefix, oldNorm);
+    final newCustomPrepKey = _userKey(_customPrepPrefix, newNorm);
 
     final petsJson = prefs.getString(oldPetsKey);
     if (petsJson != null) {
@@ -227,6 +287,12 @@ class PetService {
     if (prepIds != null) {
       await prefs.setStringList(newPrepKey, prepIds);
       await prefs.remove(oldPrepKey);
+    }
+
+    final customPrepJson = prefs.getString(oldCustomPrepKey);
+    if (customPrepJson != null) {
+      await prefs.setString(newCustomPrepKey, customPrepJson);
+      await prefs.remove(oldCustomPrepKey);
     }
   }
 

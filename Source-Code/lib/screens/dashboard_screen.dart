@@ -59,6 +59,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<PetProfile> _pets = const <PetProfile>[];
   Set<String> _readUpdateIds = const <String>{};
   Set<String> _completedPrepIds = const <String>{};
+  List<PrepChecklistItem> _customPrepItems = const <PrepChecklistItem>[];
   bool _isLoading = true;
 
   String get _displayName {
@@ -188,6 +189,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final readIds = await _petService.loadReadUpdateIds(_user.email);
     final activePetId = await _petService.loadActivePetId(_user.email);
     final prepIds = await _petService.loadCompletedPrepIds(_user.email);
+    final customPrep = await _petService.loadCustomPrepItems(_user.email);
     if (!mounted) {
       return;
     }
@@ -195,6 +197,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _pets = pets;
       _readUpdateIds = readIds;
       _completedPrepIds = prepIds;
+      _customPrepItems = customPrep;
       _activePetId = (activePetId != null &&
               pets.any((pet) => pet.id == activePetId))
           ? activePetId
@@ -220,8 +223,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
     }).toList();
   }
 
+  List<PrepChecklistItem> get _allPrepItems => <PrepChecklistItem>[
+        ..._customPrepItems,
+        ...PetReadyContent.readinessChecklist,
+      ];
+
   int get _completedPrepCount {
-    return PetReadyContent.readinessChecklist
+    return _allPrepItems
         .where((item) => _completedPrepIds.contains(item.id))
         .length;
   }
@@ -231,10 +239,45 @@ class _DashboardScreenState extends State<DashboardScreen> {
       MaterialPageRoute(
         builder: (_) => EmergencyPrepChecklistScreen(
           initialCompletedIds: _completedPrepIds,
+          initialCustomItems: _customPrepItems,
           onToggleItem: (itemId) async {
             final updated = await _petService.togglePrepItem(
               email: _user.email,
               itemId: itemId,
+            );
+            if (mounted) {
+              setState(() => _completedPrepIds = updated);
+            }
+            return updated;
+          },
+          onAddCustomItem: (item) async {
+            final updated = await _petService.addCustomPrepItem(
+              email: _user.email,
+              item: item,
+            );
+            if (mounted) {
+              setState(() => _customPrepItems = updated);
+            }
+            return updated;
+          },
+          onRemoveCustomItem: (itemId) async {
+            final updated = await _petService.removeCustomPrepItem(
+              email: _user.email,
+              itemId: itemId,
+            );
+            if (mounted) {
+              setState(() {
+                _customPrepItems = updated;
+                _completedPrepIds = Set<String>.from(_completedPrepIds)
+                  ..remove(itemId);
+              });
+            }
+            return updated;
+          },
+          onSetAllCompleted: (itemIds) async {
+            final updated = await _petService.setCompletedPrepIds(
+              email: _user.email,
+              itemIds: itemIds,
             );
             if (mounted) {
               setState(() => _completedPrepIds = updated);
@@ -946,7 +989,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildEmergencyTab(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final totalPrep = PetReadyContent.readinessChecklist.length;
+    final totalPrep = _allPrepItems.length;
     final donePrep = _completedPrepCount;
     final prepProgress = totalPrep == 0 ? 0.0 : donePrep / totalPrep;
     final guides = _filteredEmergencyGuides;

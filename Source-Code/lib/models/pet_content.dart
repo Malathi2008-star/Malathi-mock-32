@@ -117,12 +117,39 @@ class PrepChecklistItem {
     required this.title,
     required this.detail,
     required this.category,
+    this.isCustom = false,
   });
 
   final String id;
   final String title;
   final String detail;
   final GuideCategory category;
+  final bool isCustom;
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'title': title,
+      'detail': detail,
+      'category': category.name,
+      'isCustom': isCustom,
+    };
+  }
+
+  factory PrepChecklistItem.fromJson(Map<String, dynamic> json) {
+    final categoryName = json['category'] as String?;
+    final category = GuideCategory.values.firstWhere(
+      (item) => item.name == categoryName,
+      orElse: () => GuideCategory.emergencyKit,
+    );
+    return PrepChecklistItem(
+      id: json['id'] as String? ?? '',
+      title: json['title'] as String? ?? '',
+      detail: json['detail'] as String? ?? '',
+      category: category,
+      isCustom: json['isCustom'] as bool? ?? true,
+    );
+  }
 }
 
 class EmergencyGuide {

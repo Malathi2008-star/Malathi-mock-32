@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [0e91490] - 2026-12-31 13:06:12 IST
+
+- **Progression**: `416d8ab` --> `a083606` --> `0e91490`
+- **Old Commit Hash**: `416d8ab` (changelog commit: `a083606`)
+- **New Commit Hash**: `0e91490`
+- **Timestamp (IST)**: `2026-12-31 13:06:12 IST`
+- **Commit Message**: `feat(dashboard): add personalized dashboard with pets, guides, and safety updates`
+
+### Progression Summary
+Added `PetProfile`, `EmergencyGuide`, `SafetyUpdate`, and curated `PetReadyContent` in `Source-Code/lib/models/pet_content.dart`.
+Added `PetService` (`Source-Code/lib/services/pet_service.dart`) to persist registered pets (with one-time starter seeding) and read safety update IDs per user email via `SharedPreferences`.
+Built the personalized 4-tab `DashboardScreen` showing the logged-in user's name and summary metrics, registered pets (add/remove), step-by-step emergency guides, and filterable safety updates.
+Wired `DashboardScreen` into `PetReadyApp` replacing the temporary welcome card and added unit and widget tests in `Source-Code/test/dashboard_screen_test.dart`.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [416d8ab] - 2026-12-31 13:01:36 IST
 
 - **Progression**: `98c8683` --> `a024775` --> `416d8ab`

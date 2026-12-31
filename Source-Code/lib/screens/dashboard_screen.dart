@@ -8,6 +8,7 @@ import '../services/pet_service.dart';
 import '../theme/app_theme.dart';
 import 'emergency_prep_checklist_screen.dart';
 import 'evacuation_planner_screen.dart';
+import 'flood_safety_screen.dart';
 import 'pet_registration_screen.dart';
 import 'profile_screen.dart';
 
@@ -237,6 +238,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return _allPrepItems
         .where((item) => _completedPrepIds.contains(item.id))
         .length;
+  }
+
+  Future<void> _openFloodSafety() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => FloodSafetyScreen(
+          onOpenChecklist: _openPrepChecklist,
+          onOpenEvacuationPlanner: _openEvacuationPlanner,
+        ),
+      ),
+    );
   }
 
   Future<void> _openEvacuationPlanner() async {
@@ -1166,6 +1178,63 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     key: const Key('open_evacuation_planner_button'),
                     onPressed: _openEvacuationPlanner,
                     child: Text(_evacuationPlan == null ? 'Plan' : 'Edit'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          key: const Key('flood_safety_card'),
+          color: const Color(0xFF1A5F7A).withValues(alpha: 0.12),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _openFloodSafety,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF1A5F7A).withValues(alpha: 0.18),
+                      borderRadius: const BorderRadius.all(Radius.circular(14)),
+                    ),
+                    child: const Icon(
+                      Icons.water_drop_rounded,
+                      color: Color(0xFF1A5F7A),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Flood Safety Instructions',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Before, during & after steps for dogs, cats, and small pets.',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  TextButton(
+                    key: const Key('open_flood_safety_button'),
+                    onPressed: _openFloodSafety,
+                    child: const Text('Read'),
                   ),
                 ],
               ),

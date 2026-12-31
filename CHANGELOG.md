@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [7656719] - 2026-12-31 13:24:19 IST
+
+- **Progression**: `bc80364` --> `336202c` --> `7656719`
+- **Old Commit Hash**: `bc80364` (changelog commit: `336202c`)
+- **New Commit Hash**: `7656719`
+- **Timestamp (IST)**: `2026-12-31 13:24:19 IST`
+- **Commit Message**: `feat(emergency): add emergency pet preparation guides and checklist`
+
+### Progression Summary
+Added `GuideCategory`, `PrepChecklistItem`, four emergency pet preparation guides (Go-Bag Kit, Storm/Flood Prep, Fire & Evacuation Plan, Power Outage & Heatwave Prep), and an 8-item `readinessChecklist` in `Source-Code/lib/models/pet_content.dart`.
+Extended `PetService` to persist completed preparation checklist items per user email via `SharedPreferences` and migrate progress when the user's email changes.
+Built `EmergencyPrepChecklistScreen` with a readiness progress meter and category filtering, and added guide search, category filter chips, a readiness card, and pack-item lists to the Emergency tab in `DashboardScreen`.
+Added unit and widget tests in `Source-Code/test/emergency_preparation_test.dart` covering categories, persistence, email migration, filtering, and checklist progress updates.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [bc80364] - 2026-12-31 13:22:04 IST
 
 - **Progression**: `bb08d4f` --> `798e8b0` --> `bc80364`

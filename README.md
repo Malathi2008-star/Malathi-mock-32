@@ -1,99 +1,62 @@
-# <App Name>
+# PetReady
 
-> **Chest No:** `<Chest Number>`  
-> **Platform:** Android (Flutter)  
-> **Latest Release:** `v1.0.0` — `apk/<AppName>.apk`  
-> **Status:** `<Completed / Prototype / In Progress>`
+> **Platform:** Android & Web (Flutter, Material 3)  
+> **Architecture:** Offline-first local persistence (`SharedPreferences`)  
+> **Status:** Integrated Prototype (`v1.0.0`)
 
 ---
 
 ## Description
 
-<!-- Write a clear, engaging 6–8 line description covering:
-  1. What the app is and the real-world problem it solves.
-  2. Who the target users are.
-  3. Core workflows (what a user can actually do end-to-end).
-  4. What makes the experience smooth, safe, or practical.
-  5. Whether it runs offline/locally or connects to a backend.
-  6. The overall design approach (e.g., accessible Material 3 UI). -->
+**PetReady** is a modern, offline-first Flutter application that helps pet owners prepare for emergencies, manage daily pet health records, and keep vital safety guidance accessible in one place.
 
-`<Line 1: Introduce the app and the problem it addresses.>`
-`<Line 2: Explain who the primary users are and how they benefit.>`
-`<Line 3: Describe the core end-to-end workflow.>`
-`<Line 4: Highlight key capabilities such as search, filtering, tracking, or alerts.>`
-`<Line 5: Explain data storage/persistence and offline support.>`
-`<Line 6: Mention the UI/UX design focus (accessibility, clarity, light/dark mode).>`
-`<Line 7: Note privacy, validation, or safety safeguards included.>`
-`<Line 8: Summarize the current scope (e.g., local demo vs. live multi-user backend).>`
+Built with Material 3 light and dark themes, PetReady guides users from a warm, pet-themed authentication flow into a personalized 4-tab dashboard connecting pet profiles, medical history, disaster safety guides, emergency directories, reminders, interactive learning modules, and a live readiness progress tracker.
 
 ---
 
-## Outcome
+## Integrated Features
 
-<!-- Summarize the concrete results achieved by this application in 3–5 lines or bullets. -->
+### Authentication & Profile
+- **Modern Login Page** (`login_screen.dart`) with email/password validation, password visibility toggle, live rule chips, frosted-glass UI, and custom pet-themed illustration (`assets/images/petready_bg.jpg`)
+- **User Registration** (`register_screen.dart`) with full name, email, mobile number, password, and confirm password validation
+- **Persistent Local Auth** (`auth_service.dart`) with salted digest verification, duplicate checks, session restore, and inline error banners
+- **3-Step Forgot Password Flow** (`forgot_password_screen.dart`) with time-limited 6-digit OTP verification, attempt lockout, and password rotation
+- **Profile Editing** (`profile_screen.dart`) with automatic email migration across all user records
+- **Secure Logout & Smooth Navigation** (`app.dart`) with confirmation dialog, optional "forget this device" email clearing, OTP cleanup, route stack reset, and `AnimatedSwitcher` transitions
 
-- **User Impact:** `<How the app simplifies, speeds up, or improves the target task.>`
-- **Functional Deliverable:** `<Fully working Flutter prototype with X screens, local persistence, and release APK.>`
-- **Quality & Reliability:** `<Verified with flutter analyze, unit/widget tests, and device/emulator testing.>`
+### Pet Management & Health
+- **Personalized 4-Tab Dashboard** (`dashboard_screen.dart`) with live metrics, Quick Access strip, disaster alerts banner, and readiness tracker card
+- **Dedicated Pet Registration & Editing** (`pet_registration_screen.dart`) with species, breed, gender, age, weight, color, microchip ID, vaccination status, and care notes
+- **Multi-Pet Management** with primary pet switching, search, species filter chips, sorting, vaccination toggle pills, full detail sheet, and confirmation + Undo removal
+- **Pet Medical Records** (`medical_records_screen.dart`) supporting vaccinations, checkups, medications, surgeries, allergies, lab results, date pickers, filters, and a shareable Medical Summary card
+- **Vaccination & Safety Reminders** (`reminders_screen.dart`) with starter reminders, overdue detection, repeat frequencies, CRUD, search, and status/category filters
 
----
-
-## Technology Used
-
-| Category | Technology / Tool |
-|---|---|
-| **Framework & Language** | Flutter, Dart |
-| **UI & Design** | Material 3 (`ThemeData`, light/dark themes, responsive layout) |
-| **State Management** | `<e.g., Provider / Riverpod / ChangeNotifier>` |
-| **Local Storage / DB** | `<e.g., SQLite (sqflite) / SharedPreferences / Hive>` |
-| **Media & Device APIs** | `<e.g., image_picker, path_provider, notifications, location>` |
-| **Testing & Quality** | `flutter_test`, `flutter analyze` |
-| **Version Control** | Git, GitHub (`commit-progression-changelog-builder` workflow) |
-
----
-
-## Key Features
-
-- **<Feature 1 Name>:** `<1–2 line explanation of what it does and why it matters.>`
-- **<Feature 2 Name>:** `<1–2 line explanation.>`
-- **<Feature 3 Name>:** `<1–2 line explanation.>`
-- **<Feature 4 Name>:** `<1–2 line explanation.>`
-- **<Feature 5 Name>:** `<1–2 line explanation.>`
-- **<Feature 6 Name>:** `<1–2 line explanation.>`
-
----
-
-## Screenshots
-
-<!-- Replace or add screenshots saved inside assets/screenshots/ -->
-
-| App Shell | `<Screen 2>` | `<Screen 3>` |
-| :---: | :---: | :---: |
-| ![App Shell](assets/screenshots/01-app-shell.png) | `<!-- assets/screenshots/02-...png -->` | `<!-- assets/screenshots/03-...png -->` |
+### Emergency Preparedness & Safety
+- **Emergency Preparation Checklist** (`emergency_prep_checklist_screen.dart`) with custom items, search, status/category filters, delete with Undo, Mark All Ready, and Reset
+- **Pet Evacuation Planner** (`evacuation_planner_screen.dart`) with shelters, meeting point, contacts, exit route, carrier location, readiness meter, and copyable shareable card
+- **Disaster-Specific Safety Guides** with interactive **Before / During / After** guidance:
+  - Flood Safety (`flood_safety_screen.dart`)
+  - Fire Emergency Safety (`fire_safety_screen.dart`)
+  - Earthquake Safety (`earthquake_safety_screen.dart`)
+- **Veterinary Hospitals Directory** (`vet_hospitals_screen.dart`) with offline sample listings, custom clinic CRUD, 24/7 filtering, copyable phone/address, and primary pinning
+- **Pet-Friendly Emergency Shelters** (`emergency_shelters_screen.dart`) with species/24-7 filtering, custom shelters, primary pinning, and one-tap **Use in Evacuation Plan**
+- **Emergency Contacts Directory** (`emergency_contacts_screen.dart`) with custom contacts, category filtering, copyable numbers, primary pinning, and shareable Emergency Contact Card
+- **Disaster Alerts & Warnings** (`disaster_alerts_screen.dart`) with severity/hazard filters, persistent review states, and direct guide links
+- **Pet Safety Learning Modules** (`learning_modules_screen.dart`) with 5 modules, lessons, key takeaways, completion tracking, and quick quizzes with best-score persistence
+- **Emergency Preparation Progress Tracker** (`preparation_progress_screen.dart`) aggregating 7 readiness pillars into a live 0–100% score with tier badges and Recommended Next Steps
+- **Global Search Bar** (`global_search_screen.dart` & `global_search.dart`) searching across pets, guides, safety updates, alerts, vets, shelters, contacts, medical records, reminders, and learning modules
 
 ---
 
-## App Icon (Optional)
+## Getting Started
 
-To set a custom Android app icon:
-1. Upload a square PNG image to `assets/icon.png` (recommended `1024×1024`).
-2. Run inside `Source-Code/`:
-   ```bash
-   flutter pub get
-   dart run flutter_launcher_icons
-   ```
-3. Rebuild the app/APK.
-
-> **No image?** Just leave it — if `assets/icon.png` isn't added, the default Flutter icon stays as-is and nothing breaks.
-
----
-
-## Latest Release & APK
-
-- **Version:** `v1.0.0`
-- **Build Command:** `flutter build apk --release`
-- **APK File:** [`apk/`](apk/) → `apk/<AppName>.apk`
-- **Changelog Entry:** See the top section of [CHANGELOG.md](CHANGELOG.md) for the latest release notes and commit progression.
+```bash
+cd Source-Code
+flutter pub get
+flutter analyze
+flutter test
+flutter run -d chrome --web-port=8080
+```
 
 ---
 
@@ -101,67 +64,22 @@ To set a custom Android app icon:
 
 ```text
 .
-├── Source-Code/        # Flutter application (lib/, android/, web/, test/, pubspec.yaml)
-├── apk/                # Compiled release APK build output
-├── assets/
-│   └── screenshots/    # App screenshots embedded in README & documentation
-├── .agents/            # Commit progression changelog builder skill
-├── setup/              # Setup scripts (setup.ps1, setup.sh) & workflow instructions
-├── CHANGELOG.md        # Two-commit progression log & release history
-└── README.md           # Project overview & latest release documentation
+├── Source-Code/
+│   ├── assets/images/petready_bg.jpg
+│   ├── lib/
+│   │   ├── models/       # UserAccount, PetProfile, MedicalRecord, EvacuationPlan, etc.
+│   │   ├── services/     # AuthService & PetService (SharedPreferences persistence)
+│   │   ├── screens/      # All 13 PetReady screens
+│   │   ├── theme/        # Material 3 light & dark themes
+│   │   ├── utils/        # Validators & GlobalSearchEngine
+│   │   └── widgets/      # PetThemedBackground
+│   └── test/             # Unit & widget test suite
+├── CHANGELOG.md          # Commit-by-commit progression log
+└── README.md
 ```
-
----
-
-## Getting Started (How to Run)
-
-### Prerequisites
-- Flutter SDK (latest stable)
-- Android Studio / Android SDK & JDK (for Android builds)
-- Git
-
-### Run Locally
-```bash
-# 1. Clone the repository
-git clone <your-repo-url>
-cd <repo-folder>
-
-# 2. Install Flutter dependencies
-cd Source-Code
-flutter pub get
-
-# 3. Run the app
-flutter run
-```
-
-### Build Release APK
-```bash
-cd Source-Code
-flutter build apk --release
-```
-Copy the generated APK from `Source-Code/build/app/outputs/flutter-apk/app-release.apk` into `apk/<AppName>.apk`.
-
----
-
-## Testing & Verification
-
-| Check | Command | Result |
-|---|---|---|
-| Static Analysis | `flutter analyze` | `<PASS / Notes>` |
-| Unit & Widget Tests | `flutter test` | `<PASS / X tests passed>` |
-| Release Build | `flutter build apk --release` | `<PASS / File size>` |
-| Device / Emulator Test | `flutter run` | `<Device model & notes>` |
-
----
-
-## Limitations & Future Scope
-
-- **Current Limitations:** `<e.g., Local demo data only; no live cloud backend or push notifications yet.>`
-- **Future Enhancements:** `<e.g., Cloud sync, authentication, real-time notifications, analytics.>`
 
 ---
 
 ## Changelog
 
-Every milestone is tracked using a two-commit progression workflow.  
-View the full history in [CHANGELOG.md](CHANGELOG.md).
+Every milestone is tracked with a two-commit progression workflow in [CHANGELOG.md](CHANGELOG.md).

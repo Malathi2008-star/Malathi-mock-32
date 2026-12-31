@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/care_reminder.dart';
 import '../models/emergency_contact.dart';
 import '../models/emergency_shelter.dart';
 import '../models/medical_record.dart';
@@ -17,6 +18,7 @@ class GlobalSearchScreen extends StatefulWidget {
     required this.customContacts,
     required this.medicalRecords,
     required this.onSelectResult,
+    this.reminders = const <CareReminder>[],
     this.initialQuery = '',
   });
 
@@ -25,6 +27,7 @@ class GlobalSearchScreen extends StatefulWidget {
   final List<EmergencyShelter> customShelters;
   final List<EmergencyContact> customContacts;
   final List<MedicalRecord> medicalRecords;
+  final List<CareReminder> reminders;
   final ValueChanged<SearchResultItem> onSelectResult;
   final String initialQuery;
 
@@ -82,6 +85,10 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
         return colors.error;
       case SearchCategory.medical:
         return const Color(0xFF4F46E5);
+      case SearchCategory.reminder:
+        return AppTheme.primaryCoral;
+      case SearchCategory.learning:
+        return const Color(0xFF4338CA);
     }
   }
 
@@ -101,6 +108,10 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
         return Icons.contact_phone_rounded;
       case SearchCategory.medical:
         return Icons.medical_information_rounded;
+      case SearchCategory.reminder:
+        return Icons.notifications_active_rounded;
+      case SearchCategory.learning:
+        return Icons.school_rounded;
     }
   }
 
@@ -116,6 +127,7 @@ class _GlobalSearchScreenState extends State<GlobalSearchScreen> {
       customShelters: widget.customShelters,
       customContacts: widget.customContacts,
       medicalRecords: widget.medicalRecords,
+      reminders: widget.reminders,
       categoryFilter: _categoryFilter,
     );
 

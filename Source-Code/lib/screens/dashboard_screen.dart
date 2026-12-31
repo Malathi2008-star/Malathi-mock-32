@@ -640,6 +640,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           customShelters: _customShelters,
           customContacts: _customContacts,
           medicalRecords: _medicalRecords,
+          reminders: _reminders,
           initialQuery: initialQuery,
           onSelectResult: _handleSearchSelection,
         ),
@@ -670,6 +671,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
           _openFireSafety();
         } else if (item.targetId == 'screen_earthquake') {
           _openEarthquakeSafety();
+        } else if (item.targetId == 'screen_evac') {
+          _openEvacuationPlanner();
+        } else if (item.targetId == 'screen_checklist') {
+          _openPrepChecklist();
+        } else if (item.targetId == 'screen_progress') {
+          _openPreparationProgress();
         } else {
           for (final guide in PetReadyContent.emergencyGuides) {
             if (guide.id == item.targetId) {
@@ -680,6 +687,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
           setState(() => _selectedTab = 2);
         }
       case SearchCategory.safety:
+        if (item.targetId == 'screen_alerts') {
+          _openDisasterAlerts();
+          return;
+        }
         for (final update in PetReadyContent.safetyUpdates) {
           if (update.id == item.targetId) {
             _openSafetyUpdate(update);
@@ -697,6 +708,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         _openMedicalRecords(
           initialPetId: item.targetId.isNotEmpty ? item.targetId : null,
         );
+      case SearchCategory.reminder:
+        _openReminders();
+      case SearchCategory.learning:
+        _openLearningModules();
     }
   }
 
@@ -1537,6 +1552,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
         const SizedBox(height: 12),
         _buildReadinessTrackerCard(context),
         const SizedBox(height: 18),
+        Text(
+          'Quick Access',
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 10),
+        _buildQuickAccessStrip(context),
+        const SizedBox(height: 18),
         _SectionHeader(
           title: 'Registered Pets',
           actionLabel: 'Manage',
@@ -1606,6 +1630,81 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ),
             ),
       ],
+    );
+  }
+
+  Widget _buildQuickAccessStrip(BuildContext context) {
+    final actions = <Widget>[
+      _QuickActionTile(
+        key: const Key('quick_evac_plan'),
+        icon: Icons.directions_run_rounded,
+        label: 'Evac Plan',
+        color: AppTheme.primaryCoral,
+        onTap: _openEvacuationPlanner,
+      ),
+      _QuickActionTile(
+        key: const Key('quick_checklist'),
+        icon: Icons.checklist_rounded,
+        label: 'Checklist',
+        color: AppTheme.secondaryTeal,
+        onTap: _openPrepChecklist,
+      ),
+      _QuickActionTile(
+        key: const Key('quick_vets'),
+        icon: Icons.local_hospital_rounded,
+        label: 'Vets',
+        color: const Color(0xFF0F766E),
+        onTap: _openVetHospitals,
+      ),
+      _QuickActionTile(
+        key: const Key('quick_shelters'),
+        icon: Icons.home_work_rounded,
+        label: 'Shelters',
+        color: const Color(0xFF1A5F7A),
+        onTap: _openEmergencyShelters,
+      ),
+      _QuickActionTile(
+        key: const Key('quick_contacts'),
+        icon: Icons.contact_phone_rounded,
+        label: 'Contacts',
+        color: Theme.of(context).colorScheme.error,
+        onTap: _openEmergencyContacts,
+      ),
+      _QuickActionTile(
+        key: const Key('quick_medical'),
+        icon: Icons.medical_information_rounded,
+        label: 'Medical',
+        color: const Color(0xFF4F46E5),
+        onTap: () => _openMedicalRecords(),
+      ),
+      _QuickActionTile(
+        key: const Key('quick_reminders'),
+        icon: Icons.notifications_active_rounded,
+        label: 'Reminders',
+        color: const Color(0xFFB45309),
+        onTap: _openReminders,
+      ),
+      _QuickActionTile(
+        key: const Key('quick_learn'),
+        icon: Icons.school_rounded,
+        label: 'Learn',
+        color: const Color(0xFF4338CA),
+        onTap: _openLearningModules,
+      ),
+    ];
+
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: actions
+            .map(
+              (tile) => Padding(
+                padding: const EdgeInsets.only(right: 10),
+                child: tile,
+              ),
+            )
+            .toList(),
+      ),
     );
   }
 
@@ -3813,6 +3912,64 @@ class _SafetyUpdateSheet extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _QuickActionTile extends StatelessWidget {
+  const _QuickActionTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surfaceContainerLow,
+      borderRadius: const BorderRadius.all(Radius.circular(16)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: SizedBox(
+          width: 78,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.14),
+                    borderRadius: const BorderRadius.all(Radius.circular(12)),
+                  ),
+                  child: Icon(icon, color: color, size: 20),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

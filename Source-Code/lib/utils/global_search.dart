@@ -1,8 +1,11 @@
+import '../models/care_reminder.dart';
+import '../models/disaster_alert.dart';
 import '../models/earthquake_safety_content.dart';
 import '../models/emergency_contact.dart';
 import '../models/emergency_shelter.dart';
 import '../models/fire_safety_content.dart';
 import '../models/flood_safety_content.dart';
+import '../models/learning_module.dart';
 import '../models/medical_record.dart';
 import '../models/pet_content.dart';
 import '../models/vet_hospital.dart';
@@ -14,7 +17,9 @@ enum SearchCategory {
   vet('Vets'),
   shelter('Shelters'),
   contact('Contacts'),
-  medical('Medical');
+  medical('Medical'),
+  reminder('Reminders'),
+  learning('Learning');
 
   const SearchCategory(this.label);
 
@@ -48,6 +53,8 @@ abstract final class GlobalSearchEngine {
     '24/7',
     'Go-Bag',
     'Rabies',
+    'Reminder',
+    'Quiz',
     'Bruno',
   ];
 
@@ -58,6 +65,7 @@ abstract final class GlobalSearchEngine {
     required List<EmergencyShelter> customShelters,
     required List<EmergencyContact> customContacts,
     required List<MedicalRecord> medicalRecords,
+    List<CareReminder> reminders = const <CareReminder>[],
     SearchCategory? categoryFilter,
   }) {
     final normalized = query.trim().toLowerCase();
@@ -130,6 +138,54 @@ abstract final class GlobalSearchEngine {
             ),
           );
         }
+      }
+
+      if (matches([
+        'evacuation',
+        'planner',
+        'route',
+        'meeting point',
+        'shelter plan',
+      ])) {
+        results.add(
+          const SearchResultItem(
+            id: 'search_special_evac',
+            title: 'Pet Evacuation Planner',
+            subtitle: 'Shelters, routes, vet contacts & shareable card.',
+            category: SearchCategory.guide,
+            badge: 'Planner',
+            targetId: 'screen_evac',
+          ),
+        );
+      }
+
+      if (matches([
+        'checklist',
+        'go-bag',
+        'readiness',
+        'progress',
+        'tracker',
+      ])) {
+        results.add(
+          const SearchResultItem(
+            id: 'search_special_checklist',
+            title: 'Emergency Preparation Checklist',
+            subtitle: 'Interactive go-bag items with custom reminders.',
+            category: SearchCategory.guide,
+            badge: 'Checklist',
+            targetId: 'screen_checklist',
+          ),
+        );
+        results.add(
+          const SearchResultItem(
+            id: 'search_special_progress',
+            title: 'Preparation Progress Tracker',
+            subtitle: 'Overall readiness score across all 7 safety pillars.',
+            category: SearchCategory.guide,
+            badge: 'Tracker',
+            targetId: 'screen_progress',
+          ),
+        );
       }
 
       if (matches([
@@ -207,6 +263,27 @@ abstract final class GlobalSearchEngine {
               category: SearchCategory.safety,
               badge: update.category,
               targetId: update.id,
+            ),
+          );
+        }
+      }
+
+      for (final alert in DisasterAlertDefaults.sampleAlerts) {
+        if (matches([
+          alert.title,
+          alert.type.label,
+          alert.level.label,
+          alert.area,
+          alert.summary,
+        ])) {
+          results.add(
+            SearchResultItem(
+              id: 'search_alert_${alert.id}',
+              title: alert.title,
+              subtitle: '${alert.area} • ${alert.issuedLabel}',
+              category: SearchCategory.safety,
+              badge: alert.level.label,
+              targetId: 'screen_alerts',
             ),
           );
         }
@@ -320,6 +397,58 @@ abstract final class GlobalSearchEngine {
               category: SearchCategory.medical,
               badge: record.type.label,
               targetId: record.petId,
+            ),
+          );
+        }
+      }
+    }
+
+    if (categoryFilter == null || categoryFilter == SearchCategory.reminder) {
+      for (final reminder in reminders) {
+        final petLabel = reminder.petId.isEmpty
+            ? 'All pets'
+            : petNameFor(reminder.petId);
+        if (matches([
+          reminder.title,
+          reminder.category.label,
+          reminder.dueDate,
+          reminder.notes,
+          petLabel,
+          'reminder',
+        ])) {
+          results.add(
+            SearchResultItem(
+              id: 'search_reminder_${reminder.id}',
+              title: reminder.title,
+              subtitle: '$petLabel • Due ${reminder.dueDate}',
+              category: SearchCategory.reminder,
+              badge: reminder.isCompleted ? 'Done' : reminder.category.label,
+              targetId: reminder.id,
+            ),
+          );
+        }
+      }
+    }
+
+    if (categoryFilter == null || categoryFilter == SearchCategory.learning) {
+      for (final module in PetSafetyLearningContent.modules) {
+        if (matches([
+          module.title,
+          module.summary,
+          module.category,
+          module.difficulty.label,
+          'quiz',
+          'learning',
+          ...module.lessons.map((l) => l.title),
+        ])) {
+          results.add(
+            SearchResultItem(
+              id: 'search_learning_${module.id}',
+              title: module.title,
+              subtitle: '${module.lessons.length} lessons • ${module.durationLabel}',
+              category: SearchCategory.learning,
+              badge: module.difficulty.label,
+              targetId: module.id,
             ),
           );
         }

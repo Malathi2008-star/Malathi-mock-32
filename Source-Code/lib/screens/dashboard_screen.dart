@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../models/evacuation_plan.dart';
 import '../models/pet_content.dart';
 import '../models/user_account.dart';
+import '../models/vet_hospital.dart';
 import '../services/auth_service.dart';
 import '../services/pet_service.dart';
 import '../theme/app_theme.dart';
@@ -13,6 +14,7 @@ import 'fire_safety_screen.dart';
 import 'flood_safety_screen.dart';
 import 'pet_registration_screen.dart';
 import 'profile_screen.dart';
+import 'vet_hospitals_screen.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
@@ -65,6 +67,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Set<String> _readUpdateIds = const <String>{};
   Set<String> _completedPrepIds = const <String>{};
   List<PrepChecklistItem> _customPrepItems = const <PrepChecklistItem>[];
+  List<VetHospital> _customVetHospitals = const <VetHospital>[];
+  String? _preferredVetId;
   EvacuationPlan? _evacuationPlan;
   bool _isLoading = true;
 
@@ -196,6 +200,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final activePetId = await _petService.loadActivePetId(_user.email);
     final prepIds = await _petService.loadCompletedPrepIds(_user.email);
     final customPrep = await _petService.loadCustomPrepItems(_user.email);
+    final customVets = await _petService.loadCustomVetHospitals(_user.email);
+    final preferredVetId = await _petService.loadPreferredVetId(_user.email);
     final evacPlan = await _petService.loadEvacuationPlan(_user.email);
     if (!mounted) {
       return;
@@ -205,6 +211,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _readUpdateIds = readIds;
       _completedPrepIds = prepIds;
       _customPrepItems = customPrep;
+      _customVetHospitals = customVets;
+      _preferredVetId = preferredVetId;
       _evacuationPlan = evacPlan;
       _activePetId = (activePetId != null &&
               pets.any((pet) => pet.id == activePetId))
@@ -240,6 +248,51 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return _allPrepItems
         .where((item) => _completedPrepIds.contains(item.id))
         .length;
+  }
+
+  Future<void> _openVetHospitals() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => VetHospitalsScreen(
+          initialCustomHospitals: _customVetHospitals,
+          initialPreferredVetId: _preferredVetId,
+          onAddHospital: (hospital) async {
+            final updated = await _petService.addCustomVetHospital(
+              email: _user.email,
+              hospital: hospital,
+            );
+            if (mounted) {
+              setState(() => _customVetHospitals = updated);
+            }
+            return updated;
+          },
+          onRemoveHospital: (hospitalId) async {
+            final updated = await _petService.removeCustomVetHospital(
+              email: _user.email,
+              hospitalId: hospitalId,
+            );
+            if (mounted) {
+              setState(() {
+                _customVetHospitals = updated;
+                if (_preferredVetId == hospitalId) {
+                  _preferredVetId = null;
+                }
+              });
+            }
+            return updated;
+          },
+          onSetPreferred: (hospitalId) async {
+            await _petService.setPreferredVetId(
+              email: _user.email,
+              hospitalId: hospitalId,
+            );
+            if (mounted) {
+              setState(() => _preferredVetId = hospitalId);
+            }
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _openEarthquakeSafety() async {
@@ -1373,6 +1426,63 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     key: const Key('open_earthquake_safety_button'),
                     onPressed: _openEarthquakeSafety,
                     child: const Text('Read'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          key: const Key('vet_hospitals_card'),
+          color: AppTheme.secondaryTeal.withValues(alpha: 0.10),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _openVetHospitals,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: AppTheme.secondaryTeal.withValues(alpha: 0.16),
+                      borderRadius: const BorderRadius.all(Radius.circular(14)),
+                    ),
+                    child: const Icon(
+                      Icons.local_hospital_rounded,
+                      color: AppTheme.secondaryTeal,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Veterinary Hospitals',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${_customVetHospitals.length + VetDirectoryDefaults.sampleHospitals.length} clinics • 24/7 emergency contacts & saved vets.',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  TextButton(
+                    key: const Key('open_vet_hospitals_button'),
+                    onPressed: _openVetHospitals,
+                    child: const Text('Browse'),
                   ),
                 ],
               ),

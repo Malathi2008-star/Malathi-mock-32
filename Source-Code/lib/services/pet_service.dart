@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/evacuation_plan.dart';
 import '../models/pet_content.dart';
+import '../models/vet_hospital.dart';
 
 /// Persists registered pets and read safety update IDs per user email locally.
 class PetService {
@@ -14,6 +15,8 @@ class PetService {
   static const String _prepDonePrefix = 'petready_prep_done_v1_';
   static const String _customPrepPrefix = 'petready_custom_prep_v1_';
   static const String _evacPlanPrefix = 'petready_evac_plan_v1_';
+  static const String _vetHospitalsPrefix = 'petready_vet_hospitals_v1_';
+  static const String _preferredVetPrefix = 'petready_preferred_vet_v1_';
 
   Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
 
@@ -248,6 +251,70 @@ class PetService {
     return stamped;
   }
 
+  Future<List<VetHospital>> loadCustomVetHospitals(String email) async {
+    final prefs = await _prefs();
+    final raw = prefs.getString(_userKey(_vetHospitalsPrefix, email));
+    if (raw == null || raw.isEmpty) {
+      return <VetHospital>[];
+    }
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      return decoded
+          .whereType<Map<String, dynamic>>()
+          .map(VetHospital.fromJson)
+          .toList();
+    } catch (_) {
+      return <VetHospital>[];
+    }
+  }
+
+  Future<List<VetHospital>> addCustomVetHospital({
+    required String email,
+    required VetHospital hospital,
+  }) async {
+    final prefs = await _prefs();
+    final current = await loadCustomVetHospitals(email);
+    final updated = <VetHospital>[hospital, ...current];
+    final encoded = jsonEncode(updated.map((entry) => entry.toJson()).toList());
+    await prefs.setString(_userKey(_vetHospitalsPrefix, email), encoded);
+    return updated;
+  }
+
+  Future<List<VetHospital>> removeCustomVetHospital({
+    required String email,
+    required String hospitalId,
+  }) async {
+    final prefs = await _prefs();
+    final current = await loadCustomVetHospitals(email);
+    final updated = current.where((entry) => entry.id != hospitalId).toList();
+    final encoded = jsonEncode(updated.map((entry) => entry.toJson()).toList());
+    await prefs.setString(_userKey(_vetHospitalsPrefix, email), encoded);
+
+    final prefKey = _userKey(_preferredVetPrefix, email);
+    if (prefs.getString(prefKey) == hospitalId) {
+      await prefs.remove(prefKey);
+    }
+    return updated;
+  }
+
+  Future<String?> loadPreferredVetId(String email) async {
+    final prefs = await _prefs();
+    return prefs.getString(_userKey(_preferredVetPrefix, email));
+  }
+
+  Future<void> setPreferredVetId({
+    required String email,
+    required String? hospitalId,
+  }) async {
+    final prefs = await _prefs();
+    final key = _userKey(_preferredVetPrefix, email);
+    if (hospitalId == null || hospitalId.trim().isEmpty) {
+      await prefs.remove(key);
+    } else {
+      await prefs.setString(key, hospitalId.trim());
+    }
+  }
+
   Future<Set<String>> loadReadUpdateIds(String email) async {
     final prefs = await _prefs();
     final list = prefs.getStringList(_userKey(_readUpdatesPrefix, email));
@@ -291,6 +358,10 @@ class PetService {
     final newCustomPrepKey = _userKey(_customPrepPrefix, newNorm);
     final oldEvacKey = _userKey(_evacPlanPrefix, oldNorm);
     final newEvacKey = _userKey(_evacPlanPrefix, newNorm);
+    final oldVetKey = _userKey(_vetHospitalsPrefix, oldNorm);
+    final newVetKey = _userKey(_vetHospitalsPrefix, newNorm);
+    final oldPrefVetKey = _userKey(_preferredVetPrefix, oldNorm);
+    final newPrefVetKey = _userKey(_preferredVetPrefix, newNorm);
 
     final petsJson = prefs.getString(oldPetsKey);
     if (petsJson != null) {
@@ -332,6 +403,18 @@ class PetService {
     if (evacJson != null) {
       await prefs.setString(newEvacKey, evacJson);
       await prefs.remove(oldEvacKey);
+    }
+
+    final vetJson = prefs.getString(oldVetKey);
+    if (vetJson != null) {
+      await prefs.setString(newVetKey, vetJson);
+      await prefs.remove(oldVetKey);
+    }
+
+    final prefVet = prefs.getString(oldPrefVetKey);
+    if (prefVet != null) {
+      await prefs.setString(newPrefVetKey, prefVet);
+      await prefs.remove(oldPrefVetKey);
     }
   }
 

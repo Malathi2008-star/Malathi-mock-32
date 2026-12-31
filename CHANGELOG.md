@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [8508733] - 2026-12-31 15:42:09 IST
+
+- **Progression**: `e9a009c` --> `7511844` --> `8508733`
+- **Old Commit Hash**: `e9a009c` (changelog commit: `7511844`)
+- **New Commit Hash**: `8508733`
+- **Timestamp (IST)**: `2026-12-31 15:42:09 IST`
+- **Commit Message**: `feat(reminders): add vaccination and safety reminders management`
+
+### Progression Summary
+Added `ReminderCategory`, `ReminderFrequency`, `CareReminder` (with overdue detection and JSON serialization), and four starter reminders (`CareReminderDefaults`) in `Source-Code/lib/models/care_reminder.dart`.
+Extended `PetService` with per-user reminder seeding, CRUD (`loadReminders`, `addReminder`, `updateReminder`, `removeReminder`), completion toggling, and email migration support.
+Built `RemindersScreen` (`Source-Code/lib/screens/reminders_screen.dart`) with summary stats, search, status/category filters, overdue highlights, completion checkboxes, and a date-picker add/edit form.
+Added a Vaccination & Safety Reminders card to the Safety tab in `DashboardScreen`, and added unit and widget tests in `Source-Code/test/reminders_test.dart`.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`, `2026-12-31__14-25-57.log`, `2026-12-31__15-01-49.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [e9a009c] - 2026-12-31 15:38:21 IST
 
 - **Progression**: `2874a5d` --> `cd5e889` --> `e9a009c`

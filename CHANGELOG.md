@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [98c8683] - 2026-12-31 12:58:52 IST
+
+- **Progression**: `95b27e8` --> `4596cba` --> `98c8683`
+- **Old Commit Hash**: `95b27e8` (changelog commit: `4596cba`)
+- **New Commit Hash**: `98c8683`
+- **Timestamp (IST)**: `2026-12-31 12:58:52 IST`
+- **Commit Message**: `feat(auth): implement persistent registration and login authentication`
+
+### Progression Summary
+Added `UserAccount` model (`Source-Code/lib/models/user_account.dart`) and `AuthService` (`Source-Code/lib/services/auth_service.dart`) backed by `SharedPreferences` for offline-first registration, login, session persistence, and logout.
+Enforced field validation, duplicate email and mobile number checks, salted digest verification with constant-time comparison, and account-verified password reset requests.
+Updated `LoginScreen`, `RegisterScreen`, and `PetReadyApp` to display clear inline error banners on failed auth attempts and clear errors automatically when fields change.
+Added unit and widget tests in `Source-Code/test/auth_service_test.dart` covering registration, duplicates, invalid credentials, logout, password reset, and inline error banners.
+
+### Keylogger Report
+A log file (`2026-12-31__12-24-37.log`) exists in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, its contents were not read and it was left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [95b27e8] - 2026-12-31 12:53:01 IST
 
 - **Progression**: `05e8d3b` --> `1f5ebbd` --> `95b27e8`

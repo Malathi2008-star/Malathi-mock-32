@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [0df056f] - 2026-12-31 13:09:25 IST
+
+- **Progression**: `0e91490` --> `4850fcc` --> `0df056f`
+- **Old Commit Hash**: `0e91490` (changelog commit: `4850fcc`)
+- **New Commit Hash**: `0df056f`
+- **Timestamp (IST)**: `2026-12-31 13:09:25 IST`
+- **Commit Message**: `feat(pets): add dedicated pet registration page with basic details`
+
+### Progression Summary
+Extended `PetProfile` with `PetGender`, coat `color`, `microchipId`, and care `notes`, and added `PetService.updatePet` for editing registered pets.
+Created the dedicated `PetRegistrationScreen` (`Source-Code/lib/screens/pet_registration_screen.dart`) with grouped Identity, Physical details, and Health & ID sections plus full validation.
+Updated `DashboardScreen` to navigate to `PetRegistrationScreen` for adding and editing pets and to display gender, coat color, and microchip details on pet cards.
+Added unit and widget tests in `Source-Code/test/pet_registration_test.dart` and updated `dashboard_screen_test.dart` for the new screen keys.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [0e91490] - 2026-12-31 13:06:12 IST
 
 - **Progression**: `416d8ab` --> `a083606` --> `0e91490`

@@ -8,6 +8,7 @@ import '../services/pet_service.dart';
 import '../theme/app_theme.dart';
 import 'emergency_prep_checklist_screen.dart';
 import 'evacuation_planner_screen.dart';
+import 'fire_safety_screen.dart';
 import 'flood_safety_screen.dart';
 import 'pet_registration_screen.dart';
 import 'profile_screen.dart';
@@ -238,6 +239,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return _allPrepItems
         .where((item) => _completedPrepIds.contains(item.id))
         .length;
+  }
+
+  Future<void> _openFireSafety() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => FireSafetyScreen(
+          onOpenChecklist: _openPrepChecklist,
+          onOpenEvacuationPlanner: _openEvacuationPlanner,
+        ),
+      ),
+    );
   }
 
   Future<void> _openFloodSafety() async {
@@ -1234,6 +1246,63 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   TextButton(
                     key: const Key('open_flood_safety_button'),
                     onPressed: _openFloodSafety,
+                    child: const Text('Read'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          key: const Key('fire_safety_card'),
+          color: const Color(0xFFB33939).withValues(alpha: 0.10),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _openFireSafety,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFB33939).withValues(alpha: 0.16),
+                      borderRadius: const BorderRadius.all(Radius.circular(14)),
+                    ),
+                    child: const Icon(
+                      Icons.local_fire_department_rounded,
+                      color: Color(0xFFB33939),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Fire Emergency Safety',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Exit planning, smoke safety & home fire prevention tips.',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: colors.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  TextButton(
+                    key: const Key('open_fire_safety_button'),
+                    onPressed: _openFireSafety,
                     child: const Text('Read'),
                   ),
                 ],

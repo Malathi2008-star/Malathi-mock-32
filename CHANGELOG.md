@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [2da0e7a] - 2026-12-31 14:32:58 IST
+
+- **Progression**: `e7fb3d7` --> `a006f8f` --> `2da0e7a`
+- **Old Commit Hash**: `e7fb3d7` (changelog commit: `a006f8f`)
+- **New Commit Hash**: `2da0e7a`
+- **Timestamp (IST)**: `2026-12-31 14:32:58 IST`
+- **Commit Message**: `feat(vet): add veterinary hospital directory with custom clinics`
+
+### Progression Summary
+Added `VetHospital` model and clearly labeled offline sample hospital entries (`VetDirectoryDefaults`) in `Source-Code/lib/models/vet_hospital.dart`.
+Extended `PetService` with per-user custom clinic CRUD (`loadCustomVetHospitals`, `addCustomVetHospital`, `removeCustomVetHospital`), primary vet selection, and email migration support.
+Built `VetHospitalsScreen` (`Source-Code/lib/screens/vet_hospitals_screen.dart`) with search, 24/7 Emergency and My clinics filters, copyable phone/address details, add-clinic form with validation, and primary-vet pinning.
+Added a Veterinary Hospitals card on the Emergency tab in `DashboardScreen` and added unit and widget tests in `Source-Code/test/vet_hospitals_test.dart`.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`, `2026-12-31__14-25-57.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [e7fb3d7] - 2026-12-31 14:30:51 IST
 
 - **Progression**: `dcd24ed` --> `4fc7fc8` --> `e7fb3d7`

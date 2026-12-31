@@ -1,0 +1,119 @@
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../models/pet_content.dart';
+
+/// Persists registered pets and read safety update IDs per user email locally.
+class PetService {
+  static const String _petsPrefix = 'petready_pets_v1_';
+  static const String _seededPrefix = 'petready_pets_seeded_v1_';
+  static const String _readUpdatesPrefix = 'petready_read_updates_v1_';
+
+  Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
+
+  String _userKey(String prefix, String email) {
+    return '$prefix${email.trim().toLowerCase()}';
+  }
+
+  Future<List<PetProfile>> loadPets(String email) async {
+    final prefs = await _prefs();
+    final petsKey = _userKey(_petsPrefix, email);
+    final seededKey = _userKey(_seededPrefix, email);
+
+    final alreadySeeded = prefs.getBool(seededKey) ?? false;
+    if (!alreadySeeded) {
+      final starterPets = _defaultStarterPets();
+      await _savePets(prefs, petsKey, starterPets);
+      await prefs.setBool(seededKey, true);
+      return starterPets;
+    }
+
+    final raw = prefs.getString(petsKey);
+    if (raw == null || raw.isEmpty) {
+      return <PetProfile>[];
+    }
+
+    try {
+      final decoded = jsonDecode(raw) as List<dynamic>;
+      return decoded
+          .whereType<Map<String, dynamic>>()
+          .map(PetProfile.fromJson)
+          .toList();
+    } catch (_) {
+      return <PetProfile>[];
+    }
+  }
+
+  Future<List<PetProfile>> addPet({
+    required String email,
+    required PetProfile pet,
+  }) async {
+    final prefs = await _prefs();
+    final pets = await loadPets(email);
+    final updated = <PetProfile>[pet, ...pets];
+    await _savePets(prefs, _userKey(_petsPrefix, email), updated);
+    return updated;
+  }
+
+  Future<List<PetProfile>> removePet({
+    required String email,
+    required String petId,
+  }) async {
+    final prefs = await _prefs();
+    final pets = await loadPets(email);
+    final updated = pets.where((pet) => pet.id != petId).toList();
+    await _savePets(prefs, _userKey(_petsPrefix, email), updated);
+    return updated;
+  }
+
+  Future<Set<String>> loadReadUpdateIds(String email) async {
+    final prefs = await _prefs();
+    final list = prefs.getStringList(_userKey(_readUpdatesPrefix, email));
+    return list?.toSet() ?? <String>{};
+  }
+
+  Future<Set<String>> markUpdateRead({
+    required String email,
+    required String updateId,
+  }) async {
+    final prefs = await _prefs();
+    final key = _userKey(_readUpdatesPrefix, email);
+    final current = prefs.getStringList(key)?.toSet() ?? <String>{};
+    current.add(updateId);
+    await prefs.setStringList(key, current.toList());
+    return current;
+  }
+
+  Future<void> _savePets(
+    SharedPreferences prefs,
+    String key,
+    List<PetProfile> pets,
+  ) async {
+    final encoded = jsonEncode(pets.map((pet) => pet.toJson()).toList());
+    await prefs.setString(key, encoded);
+  }
+
+  List<PetProfile> _defaultStarterPets() {
+    return const <PetProfile>[
+      PetProfile(
+        id: 'starter_bruno',
+        name: 'Bruno',
+        species: PetSpecies.dog,
+        breed: 'Golden Retriever',
+        ageLabel: '2 yrs',
+        weightKg: 26.5,
+        isVaccinated: true,
+      ),
+      PetProfile(
+        id: 'starter_milo',
+        name: 'Milo',
+        species: PetSpecies.cat,
+        breed: 'Ginger Tabby',
+        ageLabel: '1 yr',
+        weightKg: 4.2,
+        isVaccinated: true,
+      ),
+    ];
+  }
+}

@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [cc20d7a] - 2026-12-31 14:55:09 IST
+
+- **Progression**: `d177c0a` --> `a3c7769` --> `cc20d7a`
+- **Old Commit Hash**: `d177c0a` (changelog commit: `a3c7769`)
+- **New Commit Hash**: `cc20d7a`
+- **Timestamp (IST)**: `2026-12-31 14:55:09 IST`
+- **Commit Message**: `feat(search): add functional global search bar across PetReady`
+
+### Progression Summary
+Added `SearchCategory`, `SearchResultItem`, and `GlobalSearchEngine` (`Source-Code/lib/utils/global_search.dart`) indexing registered pets, emergency and disaster safety guides, safety updates, vet hospitals, shelters, emergency contacts, and medical records.
+Built `GlobalSearchScreen` (`Source-Code/lib/screens/global_search_screen.dart`) with autofocus search input, quick suggestion chips, category filter chips, result counts, clear/empty states, and tap-to-navigate callbacks.
+Added a prominent global search bar and header search icon to the Home tab of `DashboardScreen` wired to route results directly to their target screen or detail sheet.
+Added unit and widget tests in `Source-Code/test/global_search_test.dart` covering blank queries, cross-category search, suggestion chips, clearing, and result selection.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`, `2026-12-31__14-25-57.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [d177c0a] - 2026-12-31 14:52:06 IST
 
 - **Progression**: `1bb52ea` --> `b082c89` --> `d177c0a`

@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [dcd24ed] - 2026-12-31 14:27:56 IST
+
+- **Progression**: `19e015a` --> `1596384` --> `dcd24ed`
+- **Old Commit Hash**: `19e015a` (changelog commit: `1596384`)
+- **New Commit Hash**: `dcd24ed`
+- **Timestamp (IST)**: `2026-12-31 14:27:56 IST`
+- **Commit Message**: `feat(safety): add fire emergency safety guidance screen for pets`
+
+### Progression Summary
+Added `FireSafetyContent` (`Source-Code/lib/models/fire_safety_content.dart`) with Before, During, and After fire Do/Avoid guides, four home fire prevention tips, and smoke/burn warning signs.
+Built `FireSafetyScreen` (`Source-Code/lib/screens/fire_safety_screen.dart`) with interactive phase chips, prevention tip cards, smoke/burn alert box, and quick-action buttons to open the checklist and evacuation planner.
+Added a Fire Emergency Safety card to the Emergency tab in `DashboardScreen` wired to open `FireSafetyScreen`.
+Added unit and widget tests in `Source-Code/test/fire_safety_test.dart` covering content completeness, phase switching, and quick-action callbacks.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`, `2026-12-31__14-25-57.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [19e015a] - 2026-12-31 14:24:36 IST
 
 - **Progression**: `d23983e` --> `08c2711` --> `19e015a`

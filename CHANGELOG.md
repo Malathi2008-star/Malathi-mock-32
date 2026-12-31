@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [bc80364] - 2026-12-31 13:22:04 IST
+
+- **Progression**: `bb08d4f` --> `798e8b0` --> `bc80364`
+- **Old Commit Hash**: `bb08d4f` (changelog commit: `798e8b0`)
+- **New Commit Hash**: `bc80364`
+- **Timestamp (IST)**: `2026-12-31 13:22:04 IST`
+- **Commit Message**: `feat(pets): add multi-pet switching, filtering, sorting, and detail sheet`
+
+### Progression Summary
+Extended `PetService` (`Source-Code/lib/services/pet_service.dart`) with per-user active pet persistence (`loadActivePetId`/`setActivePetId`), vaccination toggling, automatic active pet reassignment on removal, and email migration support.
+Upgraded `DashboardScreen` with a Pets summary strip (`Total`, `Vaccinated`, `Due`, active pet indicator), search bar, species filter chips, sorting menu (`Recent`, `Name A-Z`, `Weight`, `Vaccinated`), and empty-filter state.
+Added primary pet star switching, tappable vaccination status chips, full `_PetDetailSheet` modal, removal confirmation dialog, and Undo snackbar restoration.
+Added unit and widget tests in `Source-Code/test/multi_pet_management_test.dart` covering active pet persistence, toggling, email migration, search/species filtering, and delete-with-undo.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [bb08d4f] - 2026-12-31 13:11:49 IST
 
 - **Progression**: `0df056f` --> `2976b39` --> `bb08d4f`

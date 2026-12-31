@@ -10,6 +10,7 @@ class PetService {
   static const String _seededPrefix = 'petready_pets_seeded_v1_';
   static const String _readUpdatesPrefix = 'petready_read_updates_v1_';
   static const String _activePetPrefix = 'petready_active_pet_v1_';
+  static const String _prepDonePrefix = 'petready_prep_done_v1_';
 
   Future<SharedPreferences> _prefs() => SharedPreferences.getInstance();
 
@@ -136,6 +137,28 @@ class PetService {
     }
   }
 
+  Future<Set<String>> loadCompletedPrepIds(String email) async {
+    final prefs = await _prefs();
+    final list = prefs.getStringList(_userKey(_prepDonePrefix, email));
+    return list?.toSet() ?? <String>{};
+  }
+
+  Future<Set<String>> togglePrepItem({
+    required String email,
+    required String itemId,
+  }) async {
+    final prefs = await _prefs();
+    final key = _userKey(_prepDonePrefix, email);
+    final current = prefs.getStringList(key)?.toSet() ?? <String>{};
+    if (current.contains(itemId)) {
+      current.remove(itemId);
+    } else {
+      current.add(itemId);
+    }
+    await prefs.setStringList(key, current.toList());
+    return current;
+  }
+
   Future<Set<String>> loadReadUpdateIds(String email) async {
     final prefs = await _prefs();
     final list = prefs.getStringList(_userKey(_readUpdatesPrefix, email));
@@ -173,6 +196,8 @@ class PetService {
     final newReadKey = _userKey(_readUpdatesPrefix, newNorm);
     final oldActivePetKey = _userKey(_activePetPrefix, oldNorm);
     final newActivePetKey = _userKey(_activePetPrefix, newNorm);
+    final oldPrepKey = _userKey(_prepDonePrefix, oldNorm);
+    final newPrepKey = _userKey(_prepDonePrefix, newNorm);
 
     final petsJson = prefs.getString(oldPetsKey);
     if (petsJson != null) {
@@ -196,6 +221,12 @@ class PetService {
     if (activePetId != null) {
       await prefs.setString(newActivePetKey, activePetId);
       await prefs.remove(oldActivePetKey);
+    }
+
+    final prepIds = prefs.getStringList(oldPrepKey);
+    if (prepIds != null) {
+      await prefs.setStringList(newPrepKey, prepIds);
+      await prefs.remove(oldPrepKey);
     }
   }
 

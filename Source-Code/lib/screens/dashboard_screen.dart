@@ -5,6 +5,7 @@ import '../models/user_account.dart';
 import '../services/auth_service.dart';
 import '../services/pet_service.dart';
 import '../theme/app_theme.dart';
+import 'emergency_prep_checklist_screen.dart';
 import 'pet_registration_screen.dart';
 import 'profile_screen.dart';
 
@@ -44,16 +45,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
   late final AuthService _authService;
   late UserAccount _user;
   final TextEditingController _petSearchController = TextEditingController();
+  final TextEditingController _guideSearchController = TextEditingController();
 
   int _selectedTab = 0;
   AlertSeverity? _safetyFilter;
   PetSpecies? _speciesFilter;
+  GuideCategory? _guideFilter;
   _PetSort _petSort = _PetSort.recent;
   String _petSearchQuery = '';
+  String _guideSearchQuery = '';
   String? _activePetId;
 
   List<PetProfile> _pets = const <PetProfile>[];
   Set<String> _readUpdateIds = const <String>{};
+  Set<String> _completedPrepIds = const <String>{};
   bool _isLoading = true;
 
   String get _displayName {
@@ -166,6 +171,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void dispose() {
     _petSearchController.dispose();
+    _guideSearchController.dispose();
     super.dispose();
   }
 
@@ -181,18 +187,63 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final pets = await _petService.loadPets(_user.email);
     final readIds = await _petService.loadReadUpdateIds(_user.email);
     final activePetId = await _petService.loadActivePetId(_user.email);
+    final prepIds = await _petService.loadCompletedPrepIds(_user.email);
     if (!mounted) {
       return;
     }
     setState(() {
       _pets = pets;
       _readUpdateIds = readIds;
+      _completedPrepIds = prepIds;
       _activePetId = (activePetId != null &&
               pets.any((pet) => pet.id == activePetId))
           ? activePetId
           : (pets.isNotEmpty ? pets.first.id : null);
       _isLoading = false;
     });
+  }
+
+  List<EmergencyGuide> get _filteredEmergencyGuides {
+    final query = _guideSearchQuery.trim().toLowerCase();
+    return PetReadyContent.emergencyGuides.where((guide) {
+      if (_guideFilter != null && guide.category != _guideFilter) {
+        return false;
+      }
+      if (query.isEmpty) {
+        return true;
+      }
+      return guide.title.toLowerCase().contains(query) ||
+          guide.summary.toLowerCase().contains(query) ||
+          guide.category.label.toLowerCase().contains(query) ||
+          guide.steps.any((step) => step.toLowerCase().contains(query)) ||
+          guide.prepItems.any((item) => item.toLowerCase().contains(query));
+    }).toList();
+  }
+
+  int get _completedPrepCount {
+    return PetReadyContent.readinessChecklist
+        .where((item) => _completedPrepIds.contains(item.id))
+        .length;
+  }
+
+  Future<void> _openPrepChecklist() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => EmergencyPrepChecklistScreen(
+          initialCompletedIds: _completedPrepIds,
+          onToggleItem: (itemId) async {
+            final updated = await _petService.togglePrepItem(
+              email: _user.email,
+              itemId: itemId,
+            );
+            if (mounted) {
+              setState(() => _completedPrepIds = updated);
+            }
+            return updated;
+          },
+        ),
+      ),
+    );
   }
 
   Future<void> _openEditProfile() async {
@@ -895,6 +946,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _buildEmergencyTab(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final totalPrep = PetReadyContent.readinessChecklist.length;
+    final donePrep = _completedPrepCount;
+    final prepProgress = totalPrep == 0 ? 0.0 : donePrep / totalPrep;
+    final guides = _filteredEmergencyGuides;
 
     return ListView(
       key: const Key('dashboard_emergency_list'),
@@ -908,12 +963,86 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         const SizedBox(height: 4),
         Text(
-          'Quick first-aid reference while contacting your vet.',
+          'First-aid steps and disaster preparation guides for your pets.',
           style: theme.textTheme.bodyMedium?.copyWith(
             color: colors.onSurfaceVariant,
           ),
         ),
         const SizedBox(height: 16),
+        Card(
+          key: const Key('prep_readiness_card'),
+          color: AppTheme.secondaryTeal.withValues(alpha: 0.12),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _openPrepChecklist,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.checklist_rounded,
+                        color: AppTheme.secondaryTeal,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Emergency Preparation Checklist',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: AppTheme.secondaryTeal,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '$donePrep/$totalPrep',
+                        key: const Key('prep_readiness_ratio'),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.secondaryTeal,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: const BorderRadius.all(Radius.circular(999)),
+                    child: LinearProgressIndicator(
+                      value: prepProgress,
+                      minHeight: 7,
+                      backgroundColor: Colors.white.withValues(alpha: 0.65),
+                      valueColor: const AlwaysStoppedAnimation<Color>(
+                        AppTheme.secondaryTeal,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '$donePrep of $totalPrep prep items ready',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: colors.onSurface,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        key: const Key('open_prep_checklist_button'),
+                        onPressed: _openPrepChecklist,
+                        child: const Text('Open list'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -929,7 +1058,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'These guides support first aid only. For severe distress, head to the nearest emergency vet clinic immediately.',
+                  'These guides support preparation and first aid only. For severe distress, head to the nearest emergency vet clinic immediately.',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -940,16 +1069,97 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        ...PetReadyContent.emergencyGuides.map(
-          (guide) => Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: _EmergencyGuideCard(
-              guide: guide,
-              onTap: () => _openEmergencyGuide(guide),
-            ),
+        const SizedBox(height: 14),
+        TextField(
+          key: const Key('guide_search_field'),
+          controller: _guideSearchController,
+          onChanged: (value) => setState(() => _guideSearchQuery = value),
+          decoration: InputDecoration(
+            hintText: 'Search first aid, go-bag, flood, or fire',
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: _guideSearchQuery.isNotEmpty
+                ? IconButton(
+                    tooltip: 'Clear search',
+                    onPressed: () {
+                      _guideSearchController.clear();
+                      setState(() => _guideSearchQuery = '');
+                    },
+                    icon: const Icon(Icons.close_rounded),
+                  )
+                : null,
           ),
         ),
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              ChoiceChip(
+                key: const Key('guide_filter_all'),
+                label: Text('All (${PetReadyContent.emergencyGuides.length})'),
+                selected: _guideFilter == null,
+                onSelected: (_) => setState(() => _guideFilter = null),
+              ),
+              ...GuideCategory.values.map(
+                (category) => Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: ChoiceChip(
+                    key: Key('guide_filter_${category.name}'),
+                    label: Text(category.label),
+                    selected: _guideFilter == category,
+                    onSelected: (_) => setState(
+                      () => _guideFilter =
+                          _guideFilter == category ? null : category,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (guides.isEmpty)
+          Card(
+            color: colors.surfaceContainerLow,
+            child: Padding(
+              padding: const EdgeInsets.all(22),
+              child: Column(
+                children: [
+                  Icon(
+                    Icons.search_off_rounded,
+                    size: 34,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'No matching guides',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 8),
+                  TextButton(
+                    onPressed: () {
+                      _guideSearchController.clear();
+                      setState(() {
+                        _guideSearchQuery = '';
+                        _guideFilter = null;
+                      });
+                    },
+                    child: const Text('Clear filters'),
+                  ),
+                ],
+              ),
+            ),
+          )
+        else
+          ...guides.map(
+            (guide) => Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: _EmergencyGuideCard(
+                guide: guide,
+                onTap: () => _openEmergencyGuide(guide),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -1732,15 +1942,38 @@ class _EmergencyGuideCard extends StatelessWidget {
   final EmergencyGuide guide;
   final VoidCallback onTap;
 
+  Color _accent(ColorScheme colors) {
+    switch (guide.severity) {
+      case AlertSeverity.high:
+        return colors.error;
+      case AlertSeverity.moderate:
+        return AppTheme.primaryCoral;
+      case AlertSeverity.info:
+        return AppTheme.secondaryTeal;
+    }
+  }
+
+  IconData _icon() {
+    switch (guide.category) {
+      case GuideCategory.firstAid:
+        return Icons.health_and_safety_rounded;
+      case GuideCategory.disasterPrep:
+        return Icons.thunderstorm_outlined;
+      case GuideCategory.emergencyKit:
+        return Icons.medical_services_outlined;
+      case GuideCategory.evacuation:
+        return Icons.directions_run_rounded;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final accent = guide.severity == AlertSeverity.high
-        ? colors.error
-        : AppTheme.primaryCoral;
+    final accent = _accent(colors);
 
     return Card(
+      key: Key('guide_card_${guide.id}'),
       color: colors.surfaceContainerLow,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -1756,7 +1989,7 @@ class _EmergencyGuideCard extends StatelessWidget {
                   color: accent.withValues(alpha: 0.14),
                   borderRadius: const BorderRadius.all(Radius.circular(14)),
                 ),
-                child: Icon(Icons.health_and_safety_rounded, color: accent),
+                child: Icon(_icon(), color: accent),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -1782,6 +2015,15 @@ class _EmergencyGuideCard extends StatelessWidget {
                           ),
                         ),
                       ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      guide.category.label,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.secondaryTeal,
+                      ),
                     ),
                     const SizedBox(height: 3),
                     Text(
@@ -1930,6 +2172,16 @@ class _EmergencyGuideSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
+              '${guide.category.label.toUpperCase()} • ${guide.responseTime.toUpperCase()}',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.secondaryTeal,
+                letterSpacing: 0.8,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
               guide.title,
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w800,
@@ -1942,6 +2194,34 @@ class _EmergencyGuideSheet extends StatelessWidget {
                 color: colors.onSurfaceVariant,
               ),
             ),
+            if (guide.prepItems.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(
+                'Preparation items to pack',
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.primaryCoral,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ...guide.prepItems.map(
+                (item) => Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.inventory_2_outlined,
+                        size: 17,
+                        color: AppTheme.primaryCoral,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(item)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 18),
             Text(
               'What to do',

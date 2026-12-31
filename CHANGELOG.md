@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [142ebc7] - 2026-12-31 15:45:07 IST
+
+- **Progression**: `8508733` --> `ea0dd0e` --> `142ebc7`
+- **Old Commit Hash**: `8508733` (changelog commit: `ea0dd0e`)
+- **New Commit Hash**: `142ebc7`
+- **Timestamp (IST)**: `2026-12-31 15:45:07 IST`
+- **Commit Message**: `feat(auth): add secure logout confirmation and smooth navigation transitions`
+
+### Progression Summary
+Hardened `AuthService.logout` (`Source-Code/lib/services/auth_service.dart`) to clear pending password-reset challenges for the signing-out user and optionally clear the remembered email via `clearRememberedEmail`.
+Updated `PetReadyApp` (`Source-Code/lib/app.dart`) with a `NavigatorState` key that resets the route stack on logout, confirmation snackbars, and smooth `AnimatedSwitcher` fade/slide transitions between auth and dashboard views.
+Added a secure sign-out confirmation dialog with a "Forget my saved email on this device" option and smooth tab switching in `DashboardScreen` (`Source-Code/lib/screens/dashboard_screen.dart`).
+Added unit and widget tests in `Source-Code/test/secure_logout_navigation_test.dart` and updated `test/dashboard_screen_test.dart` for the logout confirmation dialog.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`, `2026-12-31__14-25-57.log`, `2026-12-31__15-01-49.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [8508733] - 2026-12-31 15:42:09 IST
 
 - **Progression**: `e9a009c` --> `7511844` --> `8508733`

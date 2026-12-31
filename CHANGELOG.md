@@ -4,6 +4,27 @@ All notable commit-by-commit progressions for this project are documented in thi
 
 ---
 
+## [9d10b63] - 2026-12-31 14:45:29 IST
+
+- **Progression**: `2da0e7a` --> `dbe0a3d` --> `9d10b63`
+- **Old Commit Hash**: `2da0e7a` (changelog commit: `dbe0a3d`)
+- **New Commit Hash**: `9d10b63`
+- **Timestamp (IST)**: `2026-12-31 14:45:29 IST`
+- **Commit Message**: `feat(shelters): add pet-friendly emergency shelters directory`
+
+### Progression Summary
+Added `EmergencyShelter` model and clearly labeled offline sample shelter listings (`EmergencyShelterDefaults`) in `Source-Code/lib/models/emergency_shelter.dart`.
+Extended `PetService` with per-user custom shelter CRUD (`loadCustomShelters`, `addCustomShelter`, `removeCustomShelter`), primary shelter selection, and email migration support.
+Built `EmergencySheltersScreen` (`Source-Code/lib/screens/emergency_shelters_screen.dart`) with search, species/24-7/custom filters, copyable details, add-shelter form, primary pinning, and one-tap **Use in Evacuation Plan**.
+Added a Pet-Friendly Emergency Shelters card on the Emergency tab in `DashboardScreen` and added unit and widget tests in `Source-Code/test/emergency_shelters_test.dart`.
+
+### Keylogger Report
+Log files (`2026-12-31__12-24-37.log`, `2026-12-31__13-01-53.log`, `2026-12-31__14-25-57.log`) exist in `setup/keylogger/Windows/logs/`.
+Per repository workflow privacy rules, their contents were not read and they were left untracked and unstaged.
+Flutter SDK is not installed in this environment, so `flutter analyze` and `flutter test` were not run locally.
+
+---
+
 ## [2da0e7a] - 2026-12-31 14:32:58 IST
 
 - **Progression**: `e7fb3d7` --> `a006f8f` --> `2da0e7a`
